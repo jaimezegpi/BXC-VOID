@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -38,7 +40,7 @@ fun HomeScreen(app: AppState, go: (String) -> Unit) {
                 Text("CREATIVE SUITE", style = MaterialTheme.typography.labelMedium, color = Void.TextDim)
             }
             HorizontalDivider(color = Void.Line)
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 SideItem("Cámara / Crear", Icons.Outlined.PhotoCamera, selected = true, showChevron = true) { go(Routes.camera()) }
                 SideItem("Proyectos", Icons.Outlined.Folder) { go(Routes.PROJECTS) }
                 SideItem("AI Studio", Icons.Outlined.AutoAwesome) { go(Routes.aiStudio()) }
