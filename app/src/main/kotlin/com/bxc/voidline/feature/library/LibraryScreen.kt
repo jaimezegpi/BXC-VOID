@@ -87,7 +87,8 @@ fun AssetDetailScreen(app: AppState, id: String, go: (String) -> Unit, back: () 
         val v = asset.versions.getOrElse(versionIdx) { asset.original }
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight().padding(12.dp)) {
-                if (versionIdx == 0) AssetImage(asset, Modifier.fillMaxSize()) else GenerativeArt(asset.art, Modifier.fillMaxSize(), seed = asset.id.hashCode(), tone = 1.3f)
+                if (versionIdx == 0 || v.uri != null) AssetImage(asset, Modifier.fillMaxSize(), uriOverride = v.uri)
+                else GenerativeArt(asset.art, Modifier.fillMaxSize(), seed = asset.id.hashCode(), tone = 1.3f)
                 Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StatusChip(if (v.origin == AssetOrigin.AI_DERIVED) "DERIVADO" else "ORIGINAL", if (v.origin == AssetOrigin.AI_DERIVED) Tone.NEUTRAL else Tone.OK)
                     if (asset.isMock) MockBadge()

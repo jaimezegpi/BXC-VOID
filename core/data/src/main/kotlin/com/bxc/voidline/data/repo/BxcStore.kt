@@ -107,14 +107,14 @@ class BxcStore(
     }
 
     /** Adds a derived version. The original is never modified. */
-    fun addDerivedVersion(assetId: String, profile: String, provider: String, model: String, params: Map<String, String>, now: String): AssetVersion? {
+    fun addDerivedVersion(assetId: String, profile: String, provider: String, model: String, params: Map<String, String>, now: String, uri: String? = null): AssetVersion? {
         var created: AssetVersion? = null
         _assets.update { list ->
             list.map { a ->
                 if (a.id != assetId) a else {
                     val v = AssetVersion(
                         "${a.id}-v${a.versions.size}", "v${a.versions.size} · AI", AssetOrigin.AI_DERIVED,
-                        a.versions.last().id, profile, provider, model, params, now,
+                        a.versions.last().id, profile, provider, model, params, now, uri,
                     )
                     created = v
                     a.copy(versions = a.versions + v)
@@ -123,6 +123,21 @@ class BxcStore(
         }
         saveAsset(assetId)
         return created
+    }
+
+    /** Creates a new asset from a text-to-image result, in the active context. */
+    fun addGenerated(uri: String, prompt: String, provider: String, model: String, now: String): Asset {
+        val id = "a-" + UUID.randomUUID().toString().take(6)
+        val a = Asset(
+            id = id, projectId = (_context.value as? WorkContext.InProject)?.project?.id,
+            title = prompt.take(40).ifBlank { "Generada" }, type = AssetType.PHOTO, art = ArtKind.PLANET,
+            resolution = "1536×1024", format = "JPG", location = "/Pictures/BXC/", createdAt = now,
+            versions = listOf(AssetVersion("$id-v0", "Generada · AI", AssetOrigin.AI_DERIVED, null, "Generar", provider, model, mapOf("prompt" to prompt), now, uri)),
+            isMock = false, uri = uri,
+        )
+        _assets.update { listOf(a) + it }
+        persist { saveAsset(a) }
+        return a
     }
 
     fun moveAsset(assetId: String, projectId: String?) {

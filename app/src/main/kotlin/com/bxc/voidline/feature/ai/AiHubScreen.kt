@@ -41,7 +41,8 @@ fun AiHubScreen(app: AppState, back: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(info.name, style = MaterialTheme.typography.headlineSmall, color = Void.Text)
                     Spacer(Modifier.width(10.dp)); StatusChip(info.kind.name)
-                    Spacer(Modifier.width(6.dp)); MockBadge(text = "ADAPTADOR MOCK")
+                    Spacer(Modifier.width(6.dp))
+                    if (AiProviders.adapterFor(info).isMock) MockBadge(text = "ADAPTADOR MOCK") else StatusChip("ADAPTADOR REAL", Tone.OK)
                     Spacer(Modifier.weight(1f))
                     if (info.id == app.activeProviderId) StatusChip("Activo", Tone.OK) else VoidButton("Usar en AI Studio", { app.activeProviderId = info.id })
                 }
@@ -73,7 +74,8 @@ fun AiHubScreen(app: AppState, back: () -> Unit) {
                         testing = true
                         scope.launch {
                             val c = app.providerConfigs.getValue(info.id).copy(endpoint = endpoint, model = model, apiKeyRef = if (key.isNotBlank()) "pending" else cfg.apiKeyRef)
-                            result = MockAiAdapter(info).testConnection(c); testing = false
+                            val secret = key.ifBlank { null } ?: if (info.requiresKey) app.secrets?.get(info.id) else null
+                            result = AiProviders.adapterFor(info).testConnection(c, secret); testing = false
                         }
                     }, enabled = !testing)
                     when (val r = result) {

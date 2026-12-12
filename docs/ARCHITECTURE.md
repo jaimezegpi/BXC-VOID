@@ -68,11 +68,11 @@
 | DomoAI | Cloud, de pago | `POST https://api.domoai.com/v1/video/video2video` | Bearer key, clips 1–10 s, asíncrono con callback |
 | Pinokio | Local (LAN) | `http://<ip-pc>:42000` | Lanzador; cada app expone su propia API. Requiere puente emparejado (fase futura) |
 | Pollinations.ai | Cloud, gratis | `GET https://image.pollinations.ai/prompt/{prompt}` | Sin key, límite por IP |
-| OpenAI Images | Cloud, de pago | `POST https://api.openai.com/v1/images/edits` | `gpt-image-1` |
+| OpenAI Images | Cloud, de pago | `POST https://api.openai.com/v1/images/edits` y `/images/generations` | `gpt-image-2` (gpt-image-1 se dio de baja el 23-oct-2026) |
 
 ## Próximos pasos sugeridos
 
 1. ~~Persistencia (Room) y API keys en Android Keystore.~~ Hecho.
-2. Adaptador real Pollinations (gratis) y OpenAI.
+2. ~~Adaptador real Pollinations (gratis) y OpenAI.~~ Hecho (`PollinationsAdapter`, `OpenAiImagesAdapter`, cliente `Http` sin dependencias Android).
 3. Camera2 interop para ISO/velocidad/WB y grabación de video real.
 4. DomoAI real en Cinema Engine con callback/polling.

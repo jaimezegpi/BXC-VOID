@@ -50,13 +50,13 @@ internal fun AssetEntity.toModel(versions: List<AssetVersion>) = Asset(
 )
 
 internal fun AssetVersion.toEntity(assetId: String, idx: Int) = AssetVersionEntity(
-    id, assetId, idx, label, origin.name, parentVersionId, profile, provider, model, JSONObject(params).toString(), createdAt,
+    id, assetId, idx, label, origin.name, parentVersionId, profile, provider, model, JSONObject(params).toString(), createdAt, uri,
 )
 
 internal fun AssetVersionEntity.toModel(): AssetVersion {
     val json = JSONObject(params)
     val map = json.keys().asSequence().associateWith { json.getString(it) }
-    return AssetVersion(id, label, enumOr(origin, AssetOrigin.CAPTURE), parentVersionId, profile, provider, model, map, createdAt)
+    return AssetVersion(id, label, enumOr(origin, AssetOrigin.CAPTURE), parentVersionId, profile, provider, model, map, createdAt, uri)
 }
 
 private inline fun <reified E : Enum<E>> enumOr(name: String, fallback: E): E =

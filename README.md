@@ -13,7 +13,8 @@ Prototipo: casi todo funciona sobre datos de muestra marcados **MOCK** en pantal
 | Looks Lens Lab simple (viñeta, grano, letterbox anamórfico) | Real (overlay en vivo) |
 | ISO, velocidad, enfoque, WB manuales | MOCK (requiere Camera2 interop) |
 | Grabación de video | MOCK |
-| AI HUB: DomoAI, Pinokio, Pollinations, OpenAI | Adaptadores MOCK con el contrato real (endpoint, modelo, key, test, consentimiento) |
+| AI Studio con Pollinations (texto a imagen, gratis) y OpenAI Images `gpt-image-2` (generar, mejorar, estilo, eliminar, reiluminar) | Real. El resultado se guarda como imagen nueva en `Pictures/BXC` y como versión nueva |
+| AI HUB: DomoAI, Pinokio | Adaptadores MOCK con el contrato real |
 | Cinema Engine, Plugin Hub, Nube, Update Center | Flujos y estados completos, procesos simulados |
 | Persistencia local (Room): proyectos, assets, versiones, plugins, contexto, preferencias | Real |
 | API keys cifradas (AES-256-GCM, clave en Android Keystore) | Real |

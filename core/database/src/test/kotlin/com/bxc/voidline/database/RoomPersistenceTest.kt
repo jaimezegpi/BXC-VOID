@@ -50,7 +50,7 @@ class RoomPersistenceTest {
         val s1 = BxcStore(persistence = p, scope = this)
         s1.restore()
         val a = s1.addCapture(AssetType.PHOTO, ArtKind.MOUNTAIN, "content://media/1", "2026-12-12 20:00")
-        s1.addDerivedVersion(a.id, "Mejorar", "OpenAI Images", "gpt-image-1", mapOf("intensidad" to "50%"), "2026-12-12 20:01")
+        s1.addDerivedVersion(a.id, "Mejorar", "OpenAI Images", "gpt-image-2", mapOf("intensidad" to "50%"), "2026-12-12 20:01", "content://media/2")
         // Wait for the store's write-through jobs (Room runs them on its own threads).
         coroutineContext[kotlinx.coroutines.Job]!!.children.toList().forEach { it.join() }
 
@@ -60,6 +60,7 @@ class RoomPersistenceTest {
         val r = s2.asset(a.id)!!
         assertEquals(2, r.versions.size)
         assertEquals("content://media/1", r.uri)
+        assertEquals("content://media/2", r.versions[1].uri)
         assertFalse(r.isMock)
     }
 }

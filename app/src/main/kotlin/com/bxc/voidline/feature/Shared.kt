@@ -44,8 +44,8 @@ fun AssetThumb(asset: Asset, modifier: Modifier = Modifier, showTitle: Boolean =
 
 /** Loads a real capture from a content URI (downsampled). Falls back to placeholder art. */
 @Composable
-fun AssetImage(asset: Asset, modifier: Modifier = Modifier) {
-    val uri = asset.uri
+fun AssetImage(asset: Asset, modifier: Modifier = Modifier, uriOverride: String? = null) {
+    val uri = uriOverride ?: asset.uri
     if (uri == null) { GenerativeArt(asset.art, modifier, seed = asset.id.hashCode()); return }
     val context = androidx.compose.ui.platform.LocalContext.current
     val bmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, uri) {

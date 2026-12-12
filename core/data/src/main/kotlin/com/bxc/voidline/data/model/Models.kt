@@ -42,6 +42,8 @@ data class AssetVersion(
     val model: String? = null,
     val params: Map<String, String> = emptyMap(),
     val createdAt: String,
+    /** Content URI of the real image for this version, when one exists. */
+    val uri: String? = null,
 )
 
 data class Asset(

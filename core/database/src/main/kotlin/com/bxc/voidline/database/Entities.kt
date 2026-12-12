@@ -54,6 +54,7 @@ data class AssetVersionEntity(
     /** JSON object of parameters. */
     val params: String,
     val createdAt: String,
+    val uri: String? = null,
 )
 
 @Entity(tableName = "installed_plugins")

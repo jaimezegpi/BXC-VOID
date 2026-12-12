@@ -51,21 +51,35 @@ sealed interface ConnectionResult {
 
 enum class AiJobState { QUEUED, UPLOADING, PROCESSING, DONE, FAILED, CANCELLED }
 
-data class AiJobUpdate(val state: AiJobState, val progress: Float, val message: String)
+data class AiJobUpdate(
+    val state: AiJobState,
+    val progress: Float,
+    val message: String,
+    /** Result image bytes on DONE (real adapters only). */
+    val output: ByteArray? = null,
+    val outputMime: String? = null,
+)
 
 data class AiJobRequest(
     val providerId: String,
     val capability: AiCapability,
     val assetId: String,
     val params: Map<String, String> = emptyMap(),
+    /** User text: what to generate, remove, restyle or relight. */
+    val prompt: String = "",
+    /** Source image (JPEG). Null for text-to-image. */
+    val input: ByteArray? = null,
+    /** 0..1 */
+    val intensity: Float = 0.7f,
 )
 
 interface AiProviderAdapter {
     val info: ProviderInfo
     /** True when this adapter returns simulated results. */
     val isMock: Boolean
-    suspend fun testConnection(config: ProviderConfig): ConnectionResult
-    fun run(request: AiJobRequest, config: ProviderConfig): Flow<AiJobUpdate>
+    /** [secret] is the decrypted API key, passed only for the duration of the call. */
+    suspend fun testConnection(config: ProviderConfig, secret: String? = null): ConnectionResult
+    fun run(request: AiJobRequest, config: ProviderConfig, secret: String? = null): Flow<AiJobUpdate>
 }
 
 /** Simulated adapter: same contract as a real one, no network. */
@@ -75,10 +89,10 @@ class MockAiAdapter(
 ) : AiProviderAdapter {
     override val isMock = true
 
-    override suspend fun testConnection(config: ProviderConfig): ConnectionResult {
+    override suspend fun testConnection(config: ProviderConfig, secret: String?): ConnectionResult {
         delay(stepDelayMs)
         if (config.endpoint.isBlank()) return ConnectionResult.Error("ENDPOINT", "Endpoint vacío")
-        if (info.requiresKey && config.apiKeyRef.isNullOrBlank()) {
+        if (info.requiresKey && config.apiKeyRef.isNullOrBlank() && secret.isNullOrBlank()) {
             return ConnectionResult.Error("AUTH", "Falta API key de ${info.name}")
         }
         if (info.kind == ProviderKind.LOCAL && !isPrivateHost(config.endpoint)) {
@@ -87,7 +101,7 @@ class MockAiAdapter(
         return ConnectionResult.Ok(latencyMs = if (info.kind == ProviderKind.LOCAL) 38 else 412, detail = "MOCK · ${info.defaultModel}")
     }
 
-    override fun run(request: AiJobRequest, config: ProviderConfig): Flow<AiJobUpdate> = flow {
+    override fun run(request: AiJobRequest, config: ProviderConfig, secret: String?): Flow<AiJobUpdate> = flow {
         if (info.kind == ProviderKind.CLOUD && !config.consentGiven) {
             emit(AiJobUpdate(AiJobState.FAILED, 0f, "Se requiere consentimiento antes de enviar contenido a ${info.name}"))
             return@flow
@@ -124,7 +138,7 @@ object AiProviders {
         defaultEndpoint = "https://api.domoai.com/v1/video/video2video",
         defaultModel = "anime-v5.5",
         requiresKey = true,
-        costNote = "De pago por créditos. Clips de 1 a 10 s.",
+        costNote = "De pago por créditos. Clips de 1 a 10 s. Adaptador MOCK.",
         docsUrl = "https://docs.domoai.app/api-reference/introduction",
         notes = "Video-to-video con estilos. Resultado por callback; tarea asíncrona.",
     )
@@ -144,30 +158,37 @@ object AiProviders {
         id = "pollinations",
         name = "Pollinations.ai",
         kind = ProviderKind.CLOUD,
-        capabilities = setOf(AiCapability.GENERATE, AiCapability.STYLE),
+        capabilities = setOf(AiCapability.GENERATE),
         defaultEndpoint = "https://image.pollinations.ai/prompt/",
         defaultModel = "default",
         requiresKey = false,
-        costNote = "Gratis, anónimo, con límite por IP.",
+        costNote = "Gratis, anónimo, con límite por IP (una imagen a la vez).",
         docsUrl = "https://github.com/pollinations/pollinations/blob/master/APIDOCS.md",
-        notes = "Generación texto a imagen. Opción gratuita.",
+        notes = "Generación texto a imagen. Opción gratuita. Adaptador REAL.",
     )
     val openai = ProviderInfo(
         id = "openai",
         name = "OpenAI Images",
         kind = ProviderKind.CLOUD,
-        capabilities = setOf(AiCapability.GENERATE, AiCapability.STYLE, AiCapability.ENHANCE, AiCapability.REMOVE, AiCapability.EXPAND),
-        defaultEndpoint = "https://api.openai.com/v1/images/edits",
-        defaultModel = "gpt-image-1",
+        capabilities = setOf(AiCapability.GENERATE, AiCapability.STYLE, AiCapability.ENHANCE, AiCapability.REMOVE, AiCapability.RELIGHT),
+        defaultEndpoint = "https://api.openai.com/v1",
+        defaultModel = "gpt-image-2",
         requiresKey = true,
-        costNote = "De pago por imagen.",
-        docsUrl = "https://platform.openai.com/docs/guides/image-generation",
-        notes = "Edición y generación de imagen. Proveedor más popular.",
+        costNote = "De pago por imagen (calidad media). Revisa precios en tu cuenta OpenAI.",
+        docsUrl = "https://developers.openai.com/api/reference/resources/images/methods/edit",
+        notes = "Edición y generación de imagen. Proveedor más popular. Adaptador REAL.",
     )
 
     val all: List<ProviderInfo> = listOf(domo, pinokio, pollinations, openai)
 
-    fun adapters(): List<AiProviderAdapter> = all.map { MockAiAdapter(it) }
+    /** Real adapters where implemented; the rest stay MOCK. */
+    fun adapterFor(info: ProviderInfo, http: Http = Http()): AiProviderAdapter = when (info.id) {
+        pollinations.id -> PollinationsAdapter(http)
+        openai.id -> OpenAiImagesAdapter(http)
+        else -> MockAiAdapter(info)
+    }
+
+    fun adapters(): List<AiProviderAdapter> = all.map { adapterFor(it) }
 
     fun defaultConfig(info: ProviderInfo) = ProviderConfig(info.id, info.defaultEndpoint, info.defaultModel)
 }
