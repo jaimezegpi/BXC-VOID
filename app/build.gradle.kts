@@ -60,4 +60,6 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     testLogging { showStandardStreams = true }
+    outputs.cacheIf { false }
+    outputs.upToDateWhen { false }
 }
