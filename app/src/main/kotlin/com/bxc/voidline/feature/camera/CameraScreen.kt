@@ -63,10 +63,17 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
     var cameraError by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val imageCapture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+    var videoCapture by remember { mutableStateOf<androidx.camera.video.VideoCapture<androidx.camera.video.Recorder>?>(null) }
+    var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
+    var audioGranted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+    val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { audioGranted = it }
+    var manual by remember { mutableStateOf(ManualSettings()) }
     val assets by app.store.assets.collectAsStateWithLifecycle()
     val ctx by app.store.context.collectAsStateWithLifecycle()
     val lens = MockData.simpleLenses.first { it.id == app.simpleLensId }
     val realCamera = granted && cameraError == null
+    LaunchedEffect(realCamera) { if (realCamera && videoCapture == null) videoCapture = newVideoCapture() }
+    LaunchedEffect(manual, camera) { val c = camera; val k = caps; if (c != null && k != null) applyManual(c, k.manual, manual) }
 
     LaunchedEffect(recording) { recSeconds = 0; while (recording) { delay(1000); recSeconds++ } }
     // Real zoom for focal presets when the camera is bound.
@@ -82,7 +89,20 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
 
     fun shutter() {
         if (video) {
-            if (recording) { recording = false; mockCapture(AssetType.VIDEO) } else recording = true
+            val vc = videoCapture
+            if (realCamera && camera != null && vc != null) {
+                if (recording) { recordingHandle?.stop(); recordingHandle = null; recording = false; busy = true }
+                else {
+                    recordingHandle = startRecording(context, vc, audioGranted) { uri, err ->
+                        busy = false
+                        if (uri != null) { val a = app.store.addCapture(AssetType.VIDEO, ArtKind.NIGHT, uri, app.now()); go(Routes.result(a.id)) }
+                        else cameraError = err
+                    }
+                    recording = true
+                }
+            } else {
+                if (recording) { recording = false; mockCapture(AssetType.VIDEO) } else recording = true
+            }
             return
         }
         if (realCamera && camera != null) {
@@ -98,7 +118,7 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
     Box(Modifier.fillMaxSize().background(Void.Black)) {
         // Viewfinder
         if (realCamera) {
-            CameraPreview(Modifier.fillMaxSize(), imageCapture, facing, onBound = { c, k -> camera = c; caps = k }, onError = { cameraError = it })
+            CameraPreview(Modifier.fillMaxSize(), imageCapture, videoCapture, video, facing, onBound = { c, k -> camera = c; caps = k }, onError = { cameraError = it })
         } else {
             GenerativeArt(ArtKind.MOUNTAIN, Modifier.fillMaxSize())
         }
@@ -117,6 +137,7 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
             StatusChip(ctx.label)
             Spacer(Modifier.width(8.dp))
             if (!realCamera) MockBadge(text = if (!granted) "SIN PERMISO · VISOR SIMULADO" else "VISOR SIMULADO")
+            if (realCamera && video && !audioGranted) { Spacer(Modifier.width(6.dp)); StatusChip("SIN AUDIO", Tone.WARN) }
             Spacer(Modifier.weight(1f))
             if (recording) { Box(Modifier.size(8.dp).clip(CircleShape).background(Void.Rec)); Text("  REC %02d:%02d   ".format(recSeconds / 60, recSeconds % 60), color = Void.Rec, style = MaterialTheme.typography.labelLarge) }
             if (app.showInfo) Text(if (video) "4K · 30 FPS" else "12MP  4:3", style = MaterialTheme.typography.labelLarge, color = Void.Text)
@@ -155,7 +176,7 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
         // Bottom controls (always available except in full-hide mode)
         if (overlay != "hide_all") Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             when (overlay) {
-                "quick" -> QuickControls(camera, caps, onClose = { overlay = "none" })
+                "quick" -> QuickControls(camera, caps, manual, { manual = it }, onClose = { overlay = "none" })
                 "director" -> DirectorTip(app, onClose = { overlay = "none" }, openDirector = { go(Routes.DIRECTOR) })
             }
             Row(
@@ -168,7 +189,12 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    SegmentedTabs(listOf("Video", "Foto"), if (video) 0 else 1, { video = it == 0; recording = false })
+                    SegmentedTabs(listOf("Video", "Foto"), if (video) 0 else 1, {
+                        if (!recording) {
+                            video = it == 0
+                            if (video && !audioGranted) audioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    })
                     Spacer(Modifier.height(6.dp))
                     Box(
                         Modifier.size(68.dp).clip(CircleShape).border(2.dp, Void.Text, CircleShape).padding(6.dp).clip(CircleShape)
@@ -179,7 +205,8 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = {
                     facing = if (facing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
-                }, enabled = caps?.hasFront != false) { Icon(Icons.Outlined.Cameraswitch, "Cambiar cámara", tint = Void.Text) }
+                    manual = ManualSettings()
+                }, enabled = caps?.hasFront != false && !recording) { Icon(Icons.Outlined.Cameraswitch, "Cambiar cámara", tint = Void.Text) }
                 IconButton(onClick = { overlay = if (overlay == "quick") "none" else "quick" }) { Icon(Icons.Outlined.Tune, "Ajustes rápidos", tint = Void.Text) }
             }
         }
@@ -218,45 +245,58 @@ private fun LensLook(lens: LensProfile, modifier: Modifier) {
 }
 
 @Composable
-private fun QuickControls(camera: Camera?, caps: CameraCaps?, onClose: () -> Unit) {
-    val iso = listOf("Auto", "100", "200", "400", "800", "1600")
-    val shutter = listOf("Auto", "1/30", "1/60", "1/125", "1/250", "1/500")
-    val focus = listOf("AF", "AF-C", "MF")
-    val wb = listOf("Auto", "Día", "Nublado", "Tungsteno", "Fluor.")
-    var i by remember { mutableIntStateOf(1) }; var s by remember { mutableIntStateOf(3) }
-    var f by remember { mutableIntStateOf(0) }; var w by remember { mutableIntStateOf(0) }
+private fun QuickControls(camera: Camera?, caps: CameraCaps?, manual: ManualSettings, onManual: (ManualSettings) -> Unit, onClose: () -> Unit) {
     var ev by remember { mutableIntStateOf(0) }
     val evRange = caps?.evRange ?: -6..6
     LaunchedEffect(ev, camera) { if (caps?.evSupported == true) camera?.cameraControl?.setExposureCompensationIndex(ev) }
+    val m = caps?.manual
+    val real = camera != null && m != null
+    fun <T> next(list: List<T>, cur: T): T = if (list.isEmpty()) cur else list[(list.indexOf(cur) + 1) % list.size]
+
+    val isoList: List<Int?> = listOf<Int?>(null) + (m?.isoOptions ?: emptyList())
+    val shutterList: List<Long?> = listOf<Long?>(null) + (m?.shutterOptions ?: emptyList())
+    val focusList = m?.focusOptions ?: listOf(FocusSetting.AF)
+    val wbList = m?.wbOptions ?: emptyList()
+    val sensorOk = real && m!!.manualSensor
 
     Column(Modifier.fillMaxWidth().background(Void.Bg.copy(alpha = 0.94f)).border(1.dp, Void.Line)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("CONTROLES RÁPIDOS", style = MaterialTheme.typography.labelMedium, color = Void.TextDim)
             Spacer(Modifier.width(8.dp)); Text("06", style = MaterialTheme.typography.labelSmall, color = Void.TextMuted)
             Spacer(Modifier.weight(1f))
-            MockBadge(text = "ISO/VEL/WB: MOCK · EV: ${if (caps?.evSupported == true) "REAL" else "MOCK"}")
+            if (!real) MockBadge(text = "SIN CÁMARA · VALORES DE EJEMPLO")
+            else if (!sensorOk) StatusChip("ISO/VELOCIDAD MANUAL NO SOPORTADO EN ESTE EQUIPO", Tone.WARN)
+            else StatusChip("CAMERA2 · REAL", Tone.OK)
+            if (real && manual != ManualSettings()) TextButton(onClick = { onManual(ManualSettings()) }) { Text("AUTO", color = Void.Text, style = MaterialTheme.typography.labelLarge) }
             IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Cerrar controles", tint = Void.Text) }
         }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            Dial(Icons.Outlined.Iso, "ISO", iso[i]) { i = (i + 1) % iso.size }
-            Dial(Icons.Outlined.Timer, "Velocidad", shutter[s]) { s = (s + 1) % shutter.size }
-            Dial(Icons.Outlined.CenterFocusStrong, "Enfoque", focus[f]) { f = (f + 1) % focus.size }
-            Dial(Icons.Outlined.WbSunny, "Balance", wb[w]) { w = (w + 1) % wb.size }
-            Dial(Icons.Outlined.Exposure, "Compensación", "%+.1f".format(ev / 3f)) { ev = if (ev + 1 > evRange.last) evRange.first else ev + 1 }
+            Dial(Icons.Outlined.Iso, "ISO", manual.iso?.toString() ?: "Auto", enabled = !real || sensorOk) { onManual(manual.copy(iso = next(isoList, manual.iso))) }
+            Dial(Icons.Outlined.Timer, "Velocidad", shutterLabel(manual.shutterNs), enabled = !real || sensorOk) { onManual(manual.copy(shutterNs = next(shutterList, manual.shutterNs))) }
+            Dial(Icons.Outlined.CenterFocusStrong, "Enfoque", manual.focus.label) { onManual(manual.copy(focus = next(focusList, manual.focus))) }
+            Dial(Icons.Outlined.WbSunny, "Balance", wbLabel(manual.awb), enabled = !real || wbList.size > 1) { onManual(manual.copy(awb = next(wbList.ifEmpty { listOf(manual.awb) }, manual.awb))) }
+            Dial(Icons.Outlined.Exposure, "Compensación", if (manual.iso != null || manual.shutterNs != null) "—" else "%+.1f".format(ev / 3f), enabled = caps?.evSupported != false) {
+                ev = if (ev + 1 > evRange.last) evRange.first else ev + 1
+            }
         }
+        if (real && m != null) Text(
+            "ISO ${m.isoRange?.let { "${it.first}–${it.last}" } ?: "—"} · Velocidad ${m.exposureRangeNs?.let { "${shutterLabel(it.last)}–${shutterLabel(it.first)}" } ?: "—"} · " +
+                (if (m.minFocusDiopters > 0f) "Enfoque manual disponible" else "Enfoque fijo") + if (manual.iso != null || manual.shutterNs != null) " · Exposición manual: EV desactivado" else "",
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = Void.TextMuted,
+        )
         Histogram(Modifier.padding(horizontal = 120.dp, vertical = 8.dp).fillMaxWidth().height(48.dp))
     }
 }
 
 @Composable
-private fun RowScope.Dial(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, onClick: () -> Unit) {
+private fun RowScope.Dial(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
     Column(
-        Modifier.weight(1f).border(0.5.dp, Void.Line).clickable(onClick = onClick).padding(vertical = 10.dp),
+        Modifier.weight(1f).border(0.5.dp, Void.Line).clickable(enabled = enabled, onClick = onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = Void.Text, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = if (enabled) Void.Text else Void.TextMuted, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Void.Text)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = if (enabled) Void.Text else Void.TextMuted)
         Text(value, style = MaterialTheme.typography.labelSmall, color = Void.TextDim)
     }
 }

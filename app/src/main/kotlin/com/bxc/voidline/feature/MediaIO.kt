@@ -40,4 +40,51 @@ object MediaIO {
         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
         uri.toString()
     }.getOrNull()
+
+    fun isVideo(context: Context, uri: String): Boolean =
+        uri.endsWith(".mp4") || (runCatching { context.contentResolver.getType(Uri.parse(uri)) }.getOrNull()?.startsWith("video") == true)
+
+    /** First frame of a video, for thumbnails. */
+    fun videoFrame(context: Context, uri: String): Bitmap? = runCatching {
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            if (uri.startsWith("file:") || uri.startsWith("/")) r.setDataSource(Uri.parse(uri).path) else r.setDataSource(context, Uri.parse(uri))
+            r.getFrameAtTime(0)
+        } finally { r.release() }
+    }.getOrNull()
+
+    fun videoDurationMs(context: Context, uri: String): Long? = runCatching {
+        val r = android.media.MediaMetadataRetriever()
+        try { r.setDataSource(context, Uri.parse(uri)); r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() } finally { r.release() }
+    }.getOrNull()
+
+    /** Reads raw bytes; returns null above [maxBytes]. */
+    fun readBytes(context: Context, uri: String, maxBytes: Long): ByteArray? = runCatching {
+        val u = Uri.parse(uri)
+        val size = context.contentResolver.openFileDescriptor(u, "r")?.use { it.statSize } ?: -1L
+        if (size > maxBytes) return null
+        context.contentResolver.openInputStream(u)?.use { it.readBytes() }
+    }.getOrNull()
+
+    /** Saves bytes as a new video in Movies/BXC. Returns its content URI. */
+    fun saveVideo(context: Context, bytes: ByteArray, prefix: String): String? = runCatching {
+        val name = prefix + "_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/BXC")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+        uri.toString()
+    }.getOrNull()
+
+    /** Opens a video or image in the system viewer. */
+    fun open(context: Context, uri: String, video: Boolean) {
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(uri), if (video) "video/*" else "image/*")
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(i) }
+    }
 }

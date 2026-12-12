@@ -11,10 +11,11 @@ Prototipo: casi todo funciona sobre datos de muestra marcados **MOCK** en pantal
 | Visor de cámara (CameraX), captura de foto a `Pictures/BXC`, cambio de cámara | Real (con permiso; sin permiso usa visor simulado) |
 | Zoom por focal 35/50/85 mm, compensación EV | Real si el hardware lo soporta |
 | Looks Lens Lab simple (viñeta, grano, letterbox anamórfico) | Real (overlay en vivo) |
-| ISO, velocidad, enfoque, WB manuales | MOCK (requiere Camera2 interop) |
-| Grabación de video | MOCK |
+| ISO, velocidad, enfoque manual y balance de blancos (Camera2), solo los que el equipo soporta | Real |
+| Grabación de video a `Movies/BXC` (con audio si hay permiso), miniatura y reproducción | Real |
 | AI Studio con Pollinations (texto a imagen, gratis) y OpenAI Images `gpt-image-2` (generar, mejorar, estilo, eliminar, reiluminar) | Real. El resultado se guarda como imagen nueva en `Pictures/BXC` y como versión nueva |
-| AI HUB: DomoAI, Pinokio | Adaptadores MOCK con el contrato real |
+| Cinema Engine con DomoAI video a video: preview 3 s, render hasta 10 s, guardado como versión nueva | Real (requiere API key de DomoAI) |
+| Pinokio | Adaptador MOCK |
 | Cinema Engine, Plugin Hub, Nube, Update Center | Flujos y estados completos, procesos simulados |
 | Persistencia local (Room): proyectos, assets, versiones, plugins, contexto, preferencias | Real |
 | API keys cifradas (AES-256-GCM, clave en Android Keystore) | Real |

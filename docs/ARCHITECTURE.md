@@ -74,5 +74,5 @@
 
 1. ~~Persistencia (Room) y API keys en Android Keystore.~~ Hecho.
 2. ~~Adaptador real Pollinations (gratis) y OpenAI.~~ Hecho (`PollinationsAdapter`, `OpenAiImagesAdapter`, cliente `Http` sin dependencias Android).
-3. Camera2 interop para ISO/velocidad/WB y grabación de video real.
-4. DomoAI real en Cinema Engine con callback/polling.
+3. ~~Camera2 interop para ISO/velocidad/WB y grabación de video real.~~ Hecho (`CameraManual.kt`, `startRecording`).
+4. ~~DomoAI real en Cinema Engine.~~ Hecho (`DomoAiAdapter`: crea tarea, consulta `GET /v1/tasks/{id}` cada 5 s, descarga el resultado antes de que expire a las 8 h).

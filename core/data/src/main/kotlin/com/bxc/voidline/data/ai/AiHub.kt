@@ -134,13 +134,13 @@ object AiProviders {
         id = "domoai",
         name = "DomoAI",
         kind = ProviderKind.CLOUD,
-        capabilities = setOf(AiCapability.STYLE, AiCapability.IMAGE_TO_VIDEO, AiCapability.VIDEO_TO_VIDEO),
-        defaultEndpoint = "https://api.domoai.com/v1/video/video2video",
-        defaultModel = "anime-v5.5",
+        capabilities = setOf(AiCapability.VIDEO_TO_VIDEO),
+        defaultEndpoint = "https://api.domoai.com",
+        defaultModel = "illustration-v20",
         requiresKey = true,
-        costNote = "De pago por créditos. Clips de 1 a 10 s. Adaptador MOCK.",
+        costNote = "De pago por créditos. Procesa de 1 a 10 s por tarea.",
         docsUrl = "https://docs.domoai.app/api-reference/introduction",
-        notes = "Video-to-video con estilos. Resultado por callback; tarea asíncrona.",
+        notes = "Video a video (estilos anime e ilustración). Tarea asíncrona: se consulta su estado cada pocos segundos. Adaptador REAL.",
     )
     val pinokio = ProviderInfo(
         id = "pinokio",
@@ -185,6 +185,7 @@ object AiProviders {
     fun adapterFor(info: ProviderInfo, http: Http = Http()): AiProviderAdapter = when (info.id) {
         pollinations.id -> PollinationsAdapter(http)
         openai.id -> OpenAiImagesAdapter(http)
+        domo.id -> DomoAiAdapter(http)
         else -> MockAiAdapter(info)
     }
 

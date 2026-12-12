@@ -48,10 +48,11 @@ fun CaptureResultScreen(app: AppState, id: String, go: (String) -> Unit, back: (
                 KeyValue("Versiones", "${asset.versions.size} (original intacto)")
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VoidButton("Ver", { go(Routes.asset(asset.id)) }, Modifier.weight(1f))
+                    if (asset.uri != null) VoidButton(if (asset.type == AssetType.VIDEO) "Reproducir" else "Abrir", { asset.uri?.let { u -> com.bxc.voidline.feature.MediaIO.open(context, u, asset.type == AssetType.VIDEO) } }, Modifier.weight(1f))
+                    else VoidButton("Ver", { go(Routes.asset(asset.id)) }, Modifier.weight(1f))
                     VoidButton("Compartir", {
                         val send = Intent(Intent.ACTION_SEND).apply {
-                            if (asset.uri != null) { type = "image/jpeg"; putExtra(Intent.EXTRA_STREAM, Uri.parse(asset.uri)); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                            if (asset.uri != null) { type = if (asset.type == AssetType.VIDEO) "video/mp4" else "image/jpeg"; putExtra(Intent.EXTRA_STREAM, Uri.parse(asset.uri)); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                             else { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "BXC · ${asset.title} (muestra del prototipo)") }
                         }
                         runCatching { context.startActivity(Intent.createChooser(send, "Compartir")) }
@@ -59,7 +60,7 @@ fun CaptureResultScreen(app: AppState, id: String, go: (String) -> Unit, back: (
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VoidButton("Editar AI", { go(Routes.aiStudio(asset.id)) }, Modifier.weight(1f))
+                    VoidButton(if (asset.type == AssetType.VIDEO) "Cinema" else "Editar AI", { go(if (asset.type == AssetType.VIDEO) Routes.CINEMA else Routes.aiStudio(asset.id)) }, Modifier.weight(1f))
                     VoidButton("Cerrar", back, Modifier.weight(1f), primary = true)
                 }
             }

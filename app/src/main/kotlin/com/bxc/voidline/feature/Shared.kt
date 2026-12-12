@@ -51,6 +51,7 @@ fun AssetImage(asset: Asset, modifier: Modifier = Modifier, uriOverride: String?
     val bmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, uri) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
+                if (MediaIO.isVideo(context, uri)) return@runCatching MediaIO.videoFrame(context, uri)
                 val u = android.net.Uri.parse(uri)
                 val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
