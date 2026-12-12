@@ -116,7 +116,7 @@ object MockData {
         CloudConnector("nextcloud", "Nextcloud", "WebDAV + app password", ConnectorStatus.NOT_CONFIGURED, false),
         CloudConnector("webdav", "WebDAV", "Usuario + contraseña", ConnectorStatus.NOT_CONFIGURED, false),
         CloudConnector("s3", "S3 compatible", "Access key", ConnectorStatus.PENDING, false),
-        CloudConnector("local", "Backup local (ZIP)", "Ninguna", ConnectorStatus.CONNECTED, true),
+        CloudConnector("local", "Backup local (ZIP)", "Ninguna", ConnectorStatus.PENDING, false),
     )
 
     val updateSource = UpdateSource("u-main", "https://github.com/jaimezegpi/BXC-VOID", "GitHub Releases", "tag: latest", "stable", true)

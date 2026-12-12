@@ -76,3 +76,6 @@
 2. ~~Adaptador real Pollinations (gratis) y OpenAI.~~ Hecho (`PollinationsAdapter`, `OpenAiImagesAdapter`, cliente `Http` sin dependencias Android).
 3. ~~Camera2 interop para ISO/velocidad/WB y grabación de video real.~~ Hecho (`CameraManual.kt`, `startRecording`).
 4. ~~DomoAI real en Cinema Engine.~~ Hecho (`DomoAiAdapter`: crea tarea, consulta `GET /v1/tasks/{id}` cada 5 s, descarga el resultado antes de que expire a las 8 h).
+5. ~~Update Center real.~~ Hecho (`updates/GitHubReleases.kt`: `GET /repos/{o}/{r}/releases`, toma el `.apk` adjunto y su `digest` SHA-256; la app descarga, verifica y abre el instalador vía `FileProvider`).
+6. ~~Plugin Hub real.~~ Hecho (`plugins/PluginCatalog.kt`: catálogo `plugins/bxc-plugins.json`, paquete JSON declarativo verificado por SHA-256; la confianza la fija el repositorio, no el catálogo).
+7. ~~Primer conector de nube real.~~ Hecho (`cloud/WebDavBackup.kt`: `/BXC-Backup/{installId}/manifest.json` + `media/`, PROPFIND/MKCOL/PUT/GET con OkHttp).
