@@ -1,0 +1,173 @@
+package com.bxc.voidline.data.ai
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+
+enum class AiCapability(val label: String) {
+    STYLE("Estilos"),
+    ENHANCE("Mejorar"),
+    REMOVE("Eliminar"),
+    EXPAND("Expandir"),
+    GENERATE("Generar"),
+    UPSCALE("Upscale"),
+    RELIGHT("Relight"),
+    IMAGE_TO_VIDEO("Imagen a video"),
+    VIDEO_TO_VIDEO("Video a video"),
+}
+
+enum class ProviderKind { CLOUD, LOCAL }
+
+/**
+ * Static description of a provider. Endpoints come from the provider's public docs;
+ * the prototype does not call them (see [MockAiAdapter]).
+ */
+data class ProviderInfo(
+    val id: String,
+    val name: String,
+    val kind: ProviderKind,
+    val capabilities: Set<AiCapability>,
+    val defaultEndpoint: String,
+    val defaultModel: String,
+    val requiresKey: Boolean,
+    val costNote: String,
+    val docsUrl: String,
+    val notes: String,
+)
+
+data class ProviderConfig(
+    val providerId: String,
+    val endpoint: String,
+    val model: String,
+    /** Reference to a secret in the system keystore. Never the key itself. */
+    val apiKeyRef: String? = null,
+    val consentGiven: Boolean = false,
+)
+
+sealed interface ConnectionResult {
+    data class Ok(val latencyMs: Long, val detail: String) : ConnectionResult
+    data class Error(val code: String, val message: String, val recoverable: Boolean = true) : ConnectionResult
+}
+
+enum class AiJobState { QUEUED, UPLOADING, PROCESSING, DONE, FAILED, CANCELLED }
+
+data class AiJobUpdate(val state: AiJobState, val progress: Float, val message: String)
+
+data class AiJobRequest(
+    val providerId: String,
+    val capability: AiCapability,
+    val assetId: String,
+    val params: Map<String, String> = emptyMap(),
+)
+
+interface AiProviderAdapter {
+    val info: ProviderInfo
+    /** True when this adapter returns simulated results. */
+    val isMock: Boolean
+    suspend fun testConnection(config: ProviderConfig): ConnectionResult
+    fun run(request: AiJobRequest, config: ProviderConfig): Flow<AiJobUpdate>
+}
+
+/** Simulated adapter: same contract as a real one, no network. */
+class MockAiAdapter(
+    override val info: ProviderInfo,
+    private val stepDelayMs: Long = 350,
+) : AiProviderAdapter {
+    override val isMock = true
+
+    override suspend fun testConnection(config: ProviderConfig): ConnectionResult {
+        delay(stepDelayMs)
+        if (config.endpoint.isBlank()) return ConnectionResult.Error("ENDPOINT", "Endpoint vacío")
+        if (info.requiresKey && config.apiKeyRef.isNullOrBlank()) {
+            return ConnectionResult.Error("AUTH", "Falta API key de ${info.name}")
+        }
+        if (info.kind == ProviderKind.LOCAL && !isPrivateHost(config.endpoint)) {
+            return ConnectionResult.Error("NETWORK", "Pinokio debe estar en tu red local (LAN), no expuesto a Internet", recoverable = true)
+        }
+        return ConnectionResult.Ok(latencyMs = if (info.kind == ProviderKind.LOCAL) 38 else 412, detail = "MOCK · ${info.defaultModel}")
+    }
+
+    override fun run(request: AiJobRequest, config: ProviderConfig): Flow<AiJobUpdate> = flow {
+        if (info.kind == ProviderKind.CLOUD && !config.consentGiven) {
+            emit(AiJobUpdate(AiJobState.FAILED, 0f, "Se requiere consentimiento antes de enviar contenido a ${info.name}"))
+            return@flow
+        }
+        if (request.capability !in info.capabilities) {
+            emit(AiJobUpdate(AiJobState.FAILED, 0f, "${info.name} no soporta ${request.capability.label}"))
+            return@flow
+        }
+        emit(AiJobUpdate(AiJobState.QUEUED, 0f, "En cola"))
+        delay(stepDelayMs)
+        emit(AiJobUpdate(AiJobState.UPLOADING, 0.15f, "Subiendo"))
+        for (p in listOf(0.35f, 0.55f, 0.75f, 0.95f)) {
+            delay(stepDelayMs)
+            emit(AiJobUpdate(AiJobState.PROCESSING, p, "Procesando ${(p * 100).toInt()}%"))
+        }
+        delay(stepDelayMs)
+        emit(AiJobUpdate(AiJobState.DONE, 1f, "Listo · nueva versión creada"))
+    }
+}
+
+internal fun isPrivateHost(endpoint: String): Boolean {
+    val host = endpoint.substringAfter("://").substringBefore('/').substringBefore(':')
+    return host == "localhost" || host.startsWith("127.") || host.startsWith("10.") ||
+        host.startsWith("192.168.") || Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(host) ||
+        host.endsWith(".local")
+}
+
+object AiProviders {
+    val domo = ProviderInfo(
+        id = "domoai",
+        name = "DomoAI",
+        kind = ProviderKind.CLOUD,
+        capabilities = setOf(AiCapability.STYLE, AiCapability.IMAGE_TO_VIDEO, AiCapability.VIDEO_TO_VIDEO),
+        defaultEndpoint = "https://api.domoai.com/v1/video/video2video",
+        defaultModel = "anime-v5.5",
+        requiresKey = true,
+        costNote = "De pago por créditos. Clips de 1 a 10 s.",
+        docsUrl = "https://docs.domoai.app/api-reference/introduction",
+        notes = "Video-to-video con estilos. Resultado por callback; tarea asíncrona.",
+    )
+    val pinokio = ProviderInfo(
+        id = "pinokio",
+        name = "Pinokio (local)",
+        kind = ProviderKind.LOCAL,
+        capabilities = setOf(AiCapability.ENHANCE, AiCapability.GENERATE, AiCapability.UPSCALE, AiCapability.REMOVE, AiCapability.RELIGHT),
+        defaultEndpoint = "http://192.168.1.10:42000",
+        defaultModel = "app instalada (ComfyUI, SD WebUI...)",
+        requiresKey = false,
+        costNote = "Gratis. Usa la GPU de tu PC.",
+        docsUrl = "https://github.com/pinokiocomputer/pinokio",
+        notes = "Pinokio es un lanzador, no una API universal. Cada app expone su propia API. Requiere puente LAN emparejado (fase futura).",
+    )
+    val pollinations = ProviderInfo(
+        id = "pollinations",
+        name = "Pollinations.ai",
+        kind = ProviderKind.CLOUD,
+        capabilities = setOf(AiCapability.GENERATE, AiCapability.STYLE),
+        defaultEndpoint = "https://image.pollinations.ai/prompt/",
+        defaultModel = "default",
+        requiresKey = false,
+        costNote = "Gratis, anónimo, con límite por IP.",
+        docsUrl = "https://github.com/pollinations/pollinations/blob/master/APIDOCS.md",
+        notes = "Generación texto a imagen. Opción gratuita.",
+    )
+    val openai = ProviderInfo(
+        id = "openai",
+        name = "OpenAI Images",
+        kind = ProviderKind.CLOUD,
+        capabilities = setOf(AiCapability.GENERATE, AiCapability.STYLE, AiCapability.ENHANCE, AiCapability.REMOVE, AiCapability.EXPAND),
+        defaultEndpoint = "https://api.openai.com/v1/images/edits",
+        defaultModel = "gpt-image-1",
+        requiresKey = true,
+        costNote = "De pago por imagen.",
+        docsUrl = "https://platform.openai.com/docs/guides/image-generation",
+        notes = "Edición y generación de imagen. Proveedor más popular.",
+    )
+
+    val all: List<ProviderInfo> = listOf(domo, pinokio, pollinations, openai)
+
+    fun adapters(): List<AiProviderAdapter> = all.map { MockAiAdapter(it) }
+
+    fun defaultConfig(info: ProviderInfo) = ProviderConfig(info.id, info.defaultEndpoint, info.defaultModel)
+}

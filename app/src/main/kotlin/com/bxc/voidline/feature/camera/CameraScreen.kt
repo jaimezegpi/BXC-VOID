@@ -1,0 +1,337 @@
+package com.bxc.voidline.feature.camera
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bxc.voidline.AppState
+import com.bxc.voidline.data.model.ArtKind
+import com.bxc.voidline.data.model.AssetType
+import com.bxc.voidline.data.model.LensProfile
+import com.bxc.voidline.data.repo.MockData
+import com.bxc.voidline.designsystem.art.GenerativeArt
+import com.bxc.voidline.designsystem.components.*
+import com.bxc.voidline.designsystem.theme.Void
+import com.bxc.voidline.nav.Routes
+import kotlinx.coroutines.delay
+import kotlin.random.Random
+
+@Composable
+fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, back: () -> Unit) {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var asked by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; asked = true }
+    LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
+
+    var overlay by remember { mutableStateOf(initialOverlay) }
+    var video by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(false) }
+    var recSeconds by remember { mutableIntStateOf(0) }
+    var facing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var caps by remember { mutableStateOf<CameraCaps?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val imageCapture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+    val assets by app.store.assets.collectAsStateWithLifecycle()
+    val ctx by app.store.context.collectAsStateWithLifecycle()
+    val lens = MockData.simpleLenses.first { it.id == app.simpleLensId }
+    val realCamera = granted && cameraError == null
+
+    LaunchedEffect(recording) { recSeconds = 0; while (recording) { delay(1000); recSeconds++ } }
+    // Real zoom for focal presets when the camera is bound.
+    LaunchedEffect(app.simpleLensId, camera) {
+        val z = when (app.simpleLensId) { "l-35" -> 1.4f; "l-50" -> 2f; "l-85" -> 3.4f; else -> 1f }
+        camera?.cameraControl?.setZoomRatio(z.coerceAtMost(caps?.maxZoom ?: 1f))
+    }
+
+    fun mockCapture(type: AssetType) {
+        val a = app.store.addCapture(type, ArtKind.MOUNTAIN, null, app.now())
+        go(Routes.result(a.id))
+    }
+
+    fun shutter() {
+        if (video) {
+            if (recording) { recording = false; mockCapture(AssetType.VIDEO) } else recording = true
+            return
+        }
+        if (realCamera && camera != null) {
+            busy = true
+            takePhoto(context, imageCapture, onSaved = { uri ->
+                busy = false
+                val a = app.store.addCapture(AssetType.PHOTO, ArtKind.MOUNTAIN, uri, app.now())
+                go(Routes.result(a.id))
+            }, onError = { busy = false; cameraError = it })
+        } else mockCapture(AssetType.PHOTO)
+    }
+
+    Box(Modifier.fillMaxSize().background(Void.Black)) {
+        // Viewfinder
+        if (realCamera) {
+            CameraPreview(Modifier.fillMaxSize(), imageCapture, facing, onBound = { c, k -> camera = c; caps = k }, onError = { cameraError = it })
+        } else {
+            GenerativeArt(ArtKind.MOUNTAIN, Modifier.fillMaxSize())
+        }
+        LensLook(lens, Modifier.fillMaxSize())
+        if (overlay != "hide_all") ViewfinderOverlay(Modifier.fillMaxSize(), grid = app.showGrid)
+
+        // Top bar
+        if (overlay != "hide_all") Row(
+            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Void.Black.copy(alpha = 0.7f), Color.Transparent))).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = back) { Icon(Icons.Outlined.Close, "Cerrar cámara", tint = Void.Text) }
+            BxcLogo(); Spacer(Modifier.width(10.dp))
+            Text("CÁMARA", style = MaterialTheme.typography.titleSmall, color = Void.Text)
+            Spacer(Modifier.width(12.dp))
+            StatusChip(ctx.label)
+            Spacer(Modifier.width(8.dp))
+            if (!realCamera) MockBadge(text = if (!granted) "SIN PERMISO · VISOR SIMULADO" else "VISOR SIMULADO")
+            Spacer(Modifier.weight(1f))
+            if (recording) { Box(Modifier.size(8.dp).clip(CircleShape).background(Void.Rec)); Text("  REC %02d:%02d   ".format(recSeconds / 60, recSeconds % 60), color = Void.Rec, style = MaterialTheme.typography.labelLarge) }
+            if (app.showInfo) Text(if (video) "4K · 30 FPS" else "12MP  4:3", style = MaterialTheme.typography.labelLarge, color = Void.Text)
+            Spacer(Modifier.width(12.dp))
+            Text(lens.name + if (lens.physical) " · FÍSICA" else if (lens.id in setOf("l-35", "l-50")) " · ZOOM DIGITAL" else " · LOOK", style = MaterialTheme.typography.labelSmall, color = Void.TextDim)
+        }
+
+        if (!granted && asked && overlay == "none") {
+            Box(Modifier.align(Alignment.Center).width(420.dp).background(Void.Panel.copy(alpha = 0.92f)).border(1.dp, Void.LineStrong)) {
+                StateView(UiState.PERMISSION_DENIED, "Sin permiso de cámara. Puedes seguir explorando con el visor simulado.", Modifier.height(200.dp), "Pedir de nuevo") { launcher.launch(Manifest.permission.CAMERA) }
+            }
+        }
+        cameraError?.let { err ->
+            Box(Modifier.align(Alignment.Center).width(420.dp).background(Void.Panel.copy(alpha = 0.92f)).border(1.dp, Void.LineStrong)) {
+                StateView(UiState.ERROR, err, Modifier.height(200.dp), "Reintentar") { cameraError = null }
+            }
+        }
+
+        // Right rail: consoles by intent
+        if (overlay == "none") Column(
+            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).background(Void.Black.copy(alpha = 0.55f)).border(1.dp, Void.Line),
+        ) {
+            RailButton(Icons.Outlined.Tune, "Controles rápidos") { overlay = "quick" }
+            RailButton(Icons.Outlined.Camera, "Lens Lab") { overlay = "lens_simple" }
+            RailButton(Icons.Outlined.Grid3x3, "Guías") { app.showGrid = !app.showGrid }
+            RailButton(Icons.Outlined.BarChart, "Histograma") { app.showHistogram = !app.showHistogram }
+            RailButton(Icons.Outlined.CenterFocusWeak, "Director") { overlay = "director" }
+            RailButton(Icons.Outlined.VisibilityOff, "Ocultar overlays") { overlay = "hide_all" }
+        }
+        if (app.showHistogram && overlay == "none") Histogram(Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 70.dp).size(160.dp, 60.dp).background(Void.Black.copy(alpha = 0.5f)))
+
+        if (overlay == "hide_all") {
+            Box(Modifier.fillMaxSize().clickable { overlay = "none" }.semantics { contentDescription = "Mostrar overlays" })
+        }
+
+        // Bottom controls (always available except in full-hide mode)
+        if (overlay != "hide_all") Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            when (overlay) {
+                "quick" -> QuickControls(camera, caps, onClose = { overlay = "none" })
+                "director" -> DirectorTip(app, onClose = { overlay = "none" }, openDirector = { go(Routes.DIRECTOR) })
+            }
+            Row(
+                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Void.Black.copy(alpha = 0.85f)))).padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val last = assets.firstOrNull()
+                Box(Modifier.size(56.dp).border(1.dp, Void.LineStrong).clickable { go(Routes.GALLERY) }.semantics { contentDescription = "Galería" }) {
+                    if (last != null) GenerativeArt(last.art, Modifier.fillMaxSize(), seed = last.id.hashCode())
+                }
+                Spacer(Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    SegmentedTabs(listOf("Video", "Foto"), if (video) 0 else 1, { video = it == 0; recording = false })
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier.size(68.dp).clip(CircleShape).border(2.dp, Void.Text, CircleShape).padding(6.dp).clip(CircleShape)
+                            .background(if (video) Void.Rec else Void.Text).clickable(enabled = !busy) { shutter() }
+                            .testTag("shutter").semantics { contentDescription = if (video) (if (recording) "Detener grabación" else "Grabar") else "Disparar" },
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = {
+                    facing = if (facing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                }, enabled = caps?.hasFront != false) { Icon(Icons.Outlined.Cameraswitch, "Cambiar cámara", tint = Void.Text) }
+                IconButton(onClick = { overlay = if (overlay == "quick") "none" else "quick" }) { Icon(Icons.Outlined.Tune, "Ajustes rápidos", tint = Void.Text) }
+            }
+        }
+
+        // Lens Lab side console
+        if (overlay == "lens_simple" || overlay == "lens_composite") {
+            LensLabPanel(
+                app = app,
+                composite = overlay == "lens_composite",
+                onTab = { overlay = if (it) "lens_composite" else "lens_simple" },
+                onClose = { overlay = "none" },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RailButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(52.dp)) { Icon(icon, label, tint = Void.Text) }
+}
+
+/** Live digital look for simple lens profiles (vignette, grain, letterbox). */
+@Composable
+private fun LensLook(lens: LensProfile, modifier: Modifier) {
+    val vignette = lens.id in setOf("l-vin", "l-film", "l-ana", "l-soft")
+    val grain = lens.id in setOf("l-film", "l-vin")
+    val letterbox = lens.id == "l-ana"
+    if (!vignette && !grain && !letterbox) return
+    Canvas(modifier) {
+        if (vignette) drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)), center = center, radius = size.maxDimension * 0.65f))
+        if (lens.id == "l-soft") drawRect(Color.White.copy(alpha = 0.06f))
+        if (grain) { val r = Random(7); repeat(1400) { drawRect(Color.White.copy(alpha = r.nextFloat() * 0.12f), Offset(r.nextFloat() * size.width, r.nextFloat() * size.height), Size(1.5f, 1.5f)) } }
+        if (letterbox) { val bar = (size.height - size.width / 2.39f) / 2f; if (bar > 0) { drawRect(Color.Black, Offset.Zero, Size(size.width, bar)); drawRect(Color.Black, Offset(0f, size.height - bar), Size(size.width, bar)) } }
+    }
+}
+
+@Composable
+private fun QuickControls(camera: Camera?, caps: CameraCaps?, onClose: () -> Unit) {
+    val iso = listOf("Auto", "100", "200", "400", "800", "1600")
+    val shutter = listOf("Auto", "1/30", "1/60", "1/125", "1/250", "1/500")
+    val focus = listOf("AF", "AF-C", "MF")
+    val wb = listOf("Auto", "Día", "Nublado", "Tungsteno", "Fluor.")
+    var i by remember { mutableIntStateOf(1) }; var s by remember { mutableIntStateOf(3) }
+    var f by remember { mutableIntStateOf(0) }; var w by remember { mutableIntStateOf(0) }
+    var ev by remember { mutableIntStateOf(0) }
+    val evRange = caps?.evRange ?: -6..6
+    LaunchedEffect(ev, camera) { if (caps?.evSupported == true) camera?.cameraControl?.setExposureCompensationIndex(ev) }
+
+    Column(Modifier.fillMaxWidth().background(Void.Bg.copy(alpha = 0.94f)).border(1.dp, Void.Line)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("CONTROLES RÁPIDOS", style = MaterialTheme.typography.labelMedium, color = Void.TextDim)
+            Spacer(Modifier.width(8.dp)); Text("06", style = MaterialTheme.typography.labelSmall, color = Void.TextMuted)
+            Spacer(Modifier.weight(1f))
+            MockBadge(text = "ISO/VEL/WB: MOCK · EV: ${if (caps?.evSupported == true) "REAL" else "MOCK"}")
+            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Cerrar controles", tint = Void.Text) }
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Dial(Icons.Outlined.Iso, "ISO", iso[i]) { i = (i + 1) % iso.size }
+            Dial(Icons.Outlined.Timer, "Velocidad", shutter[s]) { s = (s + 1) % shutter.size }
+            Dial(Icons.Outlined.CenterFocusStrong, "Enfoque", focus[f]) { f = (f + 1) % focus.size }
+            Dial(Icons.Outlined.WbSunny, "Balance", wb[w]) { w = (w + 1) % wb.size }
+            Dial(Icons.Outlined.Exposure, "Compensación", "%+.1f".format(ev / 3f)) { ev = if (ev + 1 > evRange.last) evRange.first else ev + 1 }
+        }
+        Histogram(Modifier.padding(horizontal = 120.dp, vertical = 8.dp).fillMaxWidth().height(48.dp))
+    }
+}
+
+@Composable
+private fun RowScope.Dial(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, onClick: () -> Unit) {
+    Column(
+        Modifier.weight(1f).border(0.5.dp, Void.Line).clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = Void.Text, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Void.Text)
+        Text(value, style = MaterialTheme.typography.labelSmall, color = Void.TextDim)
+    }
+}
+
+@Composable
+private fun DirectorTip(app: AppState, onClose: () -> Unit, openDirector: () -> Unit) {
+    val preset = MockData.directorPresets.first()
+    Row(Modifier.padding(16.dp).width(520.dp).background(Void.Bg.copy(alpha = 0.94f)).border(1.dp, Void.Line).padding(14.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text("DIRECTOR · ${preset.name.uppercase()}", style = MaterialTheme.typography.labelMedium, color = Void.TextDim)
+            Spacer(Modifier.height(6.dp))
+            Text("Encuadre: ${preset.framing}", style = MaterialTheme.typography.bodySmall, color = Void.Text)
+            Text("Luz: ${preset.light} · ${preset.exposure} · ${preset.whiteBalance}", style = MaterialTheme.typography.bodySmall, color = Void.Text)
+            Text("No cambia la cámara sin tu confirmación.", style = MaterialTheme.typography.bodySmall, color = Void.TextMuted)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            VoidButton("Aplicar guía", { app.showGrid = true; onClose() }, primary = true)
+            VoidButton("Más", openDirector)
+        }
+    }
+}
+
+@Composable
+private fun LensLabPanel(app: AppState, composite: Boolean, onTab: (Boolean) -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    var consentAsk by remember { mutableStateOf<LensProfile?>(null) }
+    Column(modifier.fillMaxHeight().width(360.dp).background(Void.Bg.copy(alpha = 0.96f)).border(1.dp, Void.Line)) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("LENS LAB", style = MaterialTheme.typography.titleSmall, color = Void.Text)
+            Spacer(Modifier.width(6.dp)); Text(if (composite) "05" else "04", style = MaterialTheme.typography.labelSmall, color = Void.TextMuted)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Cerrar Lens Lab", tint = Void.Text) }
+        }
+        SegmentedTabs(listOf("Simple", "Compuesto"), if (composite) 1 else 0, { onTab(it == 1) }, Modifier.padding(horizontal = 4.dp))
+        HorizontalDivider(color = Void.Line)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+            val list = if (composite) MockData.compositeLenses else MockData.simpleLenses
+            list.forEach { l ->
+                val sel = if (composite) app.compositeLensId == l.id else app.simpleLensId == l.id
+                Row(
+                    Modifier.fillMaxWidth().background(if (sel) Void.PanelHi else Color.Transparent).clickable {
+                        if (composite) { if (l.requiresCloud && !app.cloudConsent) consentAsk = l else app.compositeLensId = l.id } else app.simpleLensId = l.id
+                    }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = sel, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Void.Text, unselectedColor = Void.TextDim))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(l.name, style = MaterialTheme.typography.bodyMedium, color = Void.Text)
+                        Text(l.description, style = MaterialTheme.typography.bodySmall, color = Void.TextMuted, maxLines = 2)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        StatusChip(l.capability.label, if (l.capability.name == "LIVE") Tone.OK else Tone.NEUTRAL)
+                        if (!composite) Text(if (l.physical) "FÍSICA*" else "DIGITAL", style = MaterialTheme.typography.labelSmall, color = Void.TextMuted)
+                        if (l.requiresCloud) Text("CLOUD", style = MaterialTheme.typography.labelSmall, color = Void.Warn)
+                    }
+                }
+            }
+            Text(
+                if (composite) "Lentes compuestas: el resultado final se procesa vía AI HUB (MOCK en prototipo). Nunca se sobrescribe el original."
+                else "*FÍSICA solo si el equipo tiene esa cámara. Si no, se usa recorte digital y se indica en el visor.",
+                Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall, color = Void.TextMuted,
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            VoidButton("Cancelar", onClose)
+            VoidButton("Aplicar", onClose, primary = true)
+        }
+    }
+    consentAsk?.let { l ->
+        VoidConfirm(
+            "Procesamiento en la nube",
+            "${l.name} envía la captura a un proveedor externo de IA configurado en AI HUB. Puede tener coste. ¿Autorizas el envío?",
+            "Autorizar",
+            onConfirm = { app.cloudConsent = true; app.compositeLensId = l.id; consentAsk = null },
+            onDismiss = { consentAsk = null },
+        )
+    }
+}
