@@ -18,7 +18,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
-        run: ./gradlew --no-daemon :core:data:test :app:testDebugUnitTest
+        run: ./gradlew --no-daemon :core:data:test :core:database:testDebugUnitTest :app:testDebugUnitTest
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

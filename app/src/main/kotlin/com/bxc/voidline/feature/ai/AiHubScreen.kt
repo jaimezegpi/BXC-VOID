@@ -53,16 +53,22 @@ fun AiHubScreen(app: AppState, back: () -> Unit) {
                 VoidTextField(model, { model = it }, "Modelo")
                 if (info.requiresKey) VoidTextField(key, { key = it }, "API key", secret = true, placeholder = if (cfg.apiKeyRef != null) "•••• guardada" else "Pega tu key")
                 Text(
-                    if (info.requiresKey) "La key se guardará cifrada con Android Keystore (pendiente). En el prototipo solo se guarda una referencia en memoria."
+                    if (info.requiresKey) (if (app.secrets != null) "La key se guarda cifrada (AES-256-GCM, clave en Android Keystore). Nunca se muestra de vuelta." else "Modo prueba: la key no se guarda.")
                     else if (info.kind == ProviderKind.LOCAL) "Solo direcciones de red local. No expongas Pinokio a Internet. El puente emparejado BXC Desktop es fase futura."
                     else "No requiere key. Uso anónimo con límite por IP.",
                     style = MaterialTheme.typography.bodySmall, color = Void.TextMuted,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     VoidButton("Guardar", {
-                        app.providerConfigs[info.id] = cfg.copy(endpoint = endpoint, model = model, apiKeyRef = if (key.isNotBlank()) "keystore:${info.id}" else cfg.apiKeyRef)
+                        val secret = key
+                        app.providerConfigs[info.id] = cfg.copy(endpoint = endpoint, model = model, apiKeyRef = if (secret.isNotBlank()) "keystore:${info.id}" else cfg.apiKeyRef)
                         key = ""
+                        if (secret.isNotBlank()) scope.launch { app.secrets?.put(info.id, secret) }
                     }, primary = true)
+                    if (info.requiresKey && cfg.apiKeyRef != null) VoidButton("Borrar key", {
+                        app.providerConfigs[info.id] = cfg.copy(apiKeyRef = null)
+                        scope.launch { app.secrets?.remove(info.id) }
+                    })
                     VoidButton(if (testing) "Probando…" else "Probar conexión", {
                         testing = true
                         scope.launch {

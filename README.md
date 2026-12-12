@@ -15,7 +15,8 @@ Prototipo: casi todo funciona sobre datos de muestra marcados **MOCK** en pantal
 | Grabación de video | MOCK |
 | AI HUB: DomoAI, Pinokio, Pollinations, OpenAI | Adaptadores MOCK con el contrato real (endpoint, modelo, key, test, consentimiento) |
 | Cinema Engine, Plugin Hub, Nube, Update Center | Flujos y estados completos, procesos simulados |
-| Persistencia | En memoria (se pierde al cerrar) |
+| Persistencia local (Room): proyectos, assets, versiones, plugins, contexto, preferencias | Real |
+| API keys cifradas (AES-256-GCM, clave en Android Keystore) | Real |
 
 ## Compilar
 
@@ -23,7 +24,7 @@ Requisitos: JDK 17, Android SDK 35.
 
 ```bash
 ./gradlew :app:assembleDebug          # APK en app/build/outputs/apk/debug/
-./gradlew :core:data:test :app:testDebugUnitTest
+./gradlew :core:data:test :core:database:testDebugUnitTest :app:testDebugUnitTest
 ```
 
 Cada push compila y prueba en GitHub Actions y publica el APK como artifact `bxc-voidline-debug-apk`.

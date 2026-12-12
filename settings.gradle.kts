@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "BXC-VOID"
-include(":app", ":core:designsystem", ":core:data")
+include(":app", ":core:designsystem", ":core:data", ":core:database")

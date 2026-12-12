@@ -95,3 +95,39 @@ class AiHubTest {
         assertEquals(AiJobState.FAILED, adapter(AiProviders.pollinations).run(req, cfg).toList().last().state)
     }
 }
+
+class PersistenceTest {
+    @Test fun firstLaunchSeedsAndKeepsInstallId() = kotlinx.coroutines.test.runTest {
+        val mem = com.bxc.voidline.data.repo.MemoryPersistence()
+        val s1 = BxcStore(persistence = mem, scope = this)
+        s1.restore()
+        assertEquals(MockData.projects.size, mem.projects.size)
+        assertEquals(MockData.assets.size, mem.assets.size)
+        val id = s1.installId
+        val s2 = BxcStore(persistence = mem, scope = this)
+        s2.restore()
+        assertEquals(id, s2.installId)
+    }
+
+    @Test fun changesAreWrittenThroughAndRestored() = kotlinx.coroutines.test.runTest {
+        val mem = com.bxc.voidline.data.repo.MemoryPersistence()
+        val s1 = BxcStore(persistence = mem, scope = this)
+        s1.restore()
+        val p = s1.createProject("Corto noir")
+        s1.setContext(WorkContext.InProject(p))
+        val a = s1.addCapture(AssetType.PHOTO, ArtKind.CITY, "content://real/1", "2026-12-12 19:00")
+        s1.addDerivedVersion(a.id, "Mejorar", "OpenAI Images", "gpt-image-1", emptyMap(), "2026-12-12 19:01")
+        s1.toggleFavorite(a.id)
+        s1.setEnabled("bxc.lens.classic", false)
+        testScheduler.advanceUntilIdle()
+
+        val s2 = BxcStore(projects = emptyList(), assets = emptyList(), persistence = mem, scope = this)
+        s2.restore()
+        val restored = s2.asset(a.id)!!
+        assertEquals(2, restored.versions.size)
+        assertTrue(restored.favorite)
+        assertEquals(p.id, restored.projectId)
+        assertEquals(p.id, (s2.context.value as WorkContext.InProject).project.id)
+        assertFalse(s2.installed.value.first { it.manifest.id == "bxc.lens.classic" }.enabled)
+    }
+}

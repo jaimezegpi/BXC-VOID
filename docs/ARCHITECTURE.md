@@ -6,7 +6,16 @@
 :app                 UI por feature, navegación, CameraX
 :core:designsystem   Tema VOIDLINE, componentes, arte generativo placeholder
 :core:data           Modelos, store local, AI HUB (contratos + adaptadores). Kotlin puro, sin Android
+:core:database       Room: implementación de BxcPersistence
 ```
+
+## Persistencia (etapa 1)
+
+- `BxcPersistence` (en `:core:data`) define el contrato; `RoomPersistence` (en `:core:database`) lo implementa.
+- `BxcStore` mantiene el estado en memoria y escribe en la base en cada cambio. Al abrir, `restore()` carga lo guardado; en el primer arranque siembra los datos de muestra.
+- Tablas: `projects`, `assets`, `asset_versions` (solo inserción: el original nunca se reescribe), `installed_plugins`, `settings`.
+- `settings` guarda el ID de instalación, el contexto activo y las preferencias (JSON).
+- API keys: `SecretStore` cifra con AES-256-GCM y una clave no exportable del Android Keystore. Solo el texto cifrado va a `settings`. La UI nunca muestra la key.
 
 `:core:data` no depende de Android: se prueba en JVM y se puede reutilizar en un futuro BXC Desktop.
 
@@ -63,7 +72,7 @@
 
 ## Próximos pasos sugeridos
 
-1. Persistencia (Room) y API keys en Android Keystore.
+1. ~~Persistencia (Room) y API keys en Android Keystore.~~ Hecho.
 2. Adaptador real Pollinations (gratis) y OpenAI.
 3. Camera2 interop para ISO/velocidad/WB y grabación de video real.
 4. DomoAI real en Cinema Engine con callback/polling.
