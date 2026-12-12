@@ -55,10 +55,10 @@ object MockData {
         LensProfile("l-35", "35 mm", LensClass.SIMPLE, LensCapability.LIVE, "Perspectiva natural. Recorte digital del sensor principal."),
         LensProfile("l-50", "50 mm", LensClass.SIMPLE, LensCapability.LIVE, "Normal. Recorte digital."),
         LensProfile("l-85", "85 mm", LensClass.SIMPLE, LensCapability.LIVE, "Retrato. Teleobjetivo físico si existe.", physical = true),
-        LensProfile("l-ana", "Anamórfico", LensClass.SIMPLE, LensCapability.LIVE, "Look anamórfico simulado: flares horizontales y bokeh ovalado."),
-        LensProfile("l-vin", "Vintage", LensClass.SIMPLE, LensCapability.LIVE, "Contraste suave, viñeta y aberración."),
-        LensProfile("l-film", "Film", LensClass.SIMPLE, LensCapability.LIVE, "Grano y curva de película."),
-        LensProfile("l-soft", "Soft", LensClass.SIMPLE, LensCapability.LIVE, "Difusión suave en altas luces."),
+        LensProfile("l-ana", "Anamórfico", LensClass.SIMPLE, LensCapability.LIVE, "Look anamórfico simulado: flares horizontales y bokeh ovalado.", look = LookParams(vignette = 0.6f, letterbox = true)),
+        LensProfile("l-vin", "Vintage", LensClass.SIMPLE, LensCapability.LIVE, "Contraste suave, viñeta y aberración.", look = LookParams(vignette = 0.75f, grain = 0.12f)),
+        LensProfile("l-film", "Film", LensClass.SIMPLE, LensCapability.LIVE, "Grano y curva de película.", look = LookParams(vignette = 0.5f, grain = 0.15f)),
+        LensProfile("l-soft", "Soft", LensClass.SIMPLE, LensCapability.LIVE, "Difusión suave en altas luces.", look = LookParams(vignette = 0.4f, soften = 0.06f)),
     )
 
     val compositeLenses = listOf(
@@ -92,7 +92,7 @@ object MockData {
     )
 
     val repositories = listOf(
-        PluginRepository("r-off", "BXC Official", "https://github.com/bxc/voidline-plugins", "GitHub", PluginTrust.OFFICIAL, "Hoy 21:02", signed = true),
+        PluginRepository("r-off", "BXC Official", "https://github.com/jaimezegpi/BXC-VOID", "GitHub", PluginTrust.OFFICIAL, "Nunca", signed = true, catalogPath = "plugins/bxc-plugins.json", isMock = false),
         PluginRepository("r-com", "Comunidad VOIDLINE", "https://gitlab.com/voidline-community/catalog", "GitLab", PluginTrust.COMMUNITY, "Ayer 18:40", signed = true),
         PluginRepository("r-own", "Mi repo privado", "https://git.example.lan/me/bxc-plugins", "Git privado", PluginTrust.CUSTOM, "Nunca", signed = false),
     )
@@ -101,11 +101,11 @@ object MockData {
     private const val H2 = "1b3d5f7a9c0e2a4c6e8b0d2f4a6c8e0b1d3f5a7c9e1b3d5f7a9c0e2a4c6e8b0d"
 
     val catalog = listOf(
-        PluginManifest("bxc.lens.classic", "BXC Lens Profiles", "1.2.0", "BXC", PluginCategory.LENS_PROFILES, "Perfiles de lentes clásicos y cinematográficos.", "0.1.0", listOf("Ninguno"), emptyList(), H1, "r-off", PluginTrust.OFFICIAL),
-        PluginManifest("bxc.ai.tools", "BXC AI Tools", "1.0.0", "BXC", PluginCategory.AI_TOOLS, "Herramientas de IA para AI Studio.", "0.1.0", listOf("Red (proveedores AI)"), listOf("bxc.lens.classic"), H2, "r-off", PluginTrust.OFFICIAL),
+        PluginManifest("bxc.lens.classic", "BXC Lens Profiles", "1.2.0", "BXC", PluginCategory.LENS_PROFILES, "Perfiles de lentes clásicos y cinematográficos.", "0.1.0", listOf("Ninguno"), emptyList(), H1, "r-com", PluginTrust.COMMUNITY),
+        PluginManifest("bxc.ai.tools", "BXC AI Tools", "1.0.0", "BXC", PluginCategory.AI_TOOLS, "Herramientas de IA para AI Studio.", "0.1.0", listOf("Red (proveedores AI)"), listOf("bxc.lens.classic"), H2, "r-com", PluginTrust.COMMUNITY),
         PluginManifest("community.cine.looks", "Cinematic Looks", "2.1.0", "voidline-community", PluginCategory.EFFECTS, "Estilos de cine.", "0.1.0", listOf("Ninguno"), emptyList(), H1, "r-com", PluginTrust.COMMUNITY),
         PluginManifest("community.color.pro", "Color Grading Pro", "1.5.0", "voidline-community", PluginCategory.CREATIVE_PACKS, "Corrección de color avanzada (LUTs).", "0.1.0", listOf("Almacenamiento (LUTs)"), emptyList(), H2, "r-com", PluginTrust.COMMUNITY),
-        PluginManifest("bxc.export.social", "Export Social", "0.9.0", "BXC", PluginCategory.EXPORT, "Presets de exportación por red social.", "0.1.0", listOf("Compartir"), emptyList(), H1, "r-off", PluginTrust.OFFICIAL),
+        PluginManifest("bxc.export.social", "Export Social", "0.9.0", "BXC", PluginCategory.EXPORT, "Presets de exportación por red social.", "0.1.0", listOf("Compartir"), emptyList(), H1, "r-com", PluginTrust.COMMUNITY),
         PluginManifest("community.auto.batch", "Batch Rename", "0.3.0", "anon", PluginCategory.AUTOMATION, "Extensión nativa de renombrado en lote.", "0.2.0", listOf("Almacenamiento"), emptyList(), "sin-hash", "r-com", PluginTrust.COMMUNITY, declarative = false),
     )
 
@@ -113,8 +113,8 @@ object MockData {
         CloudConnector("gdrive", "Google Drive", "OAuth", ConnectorStatus.PENDING, false),
         CloudConnector("onedrive", "OneDrive", "OAuth", ConnectorStatus.PENDING, false),
         CloudConnector("dropbox", "Dropbox", "OAuth", ConnectorStatus.PENDING, false),
-        CloudConnector("nextcloud", "Nextcloud", "WebDAV + app password", ConnectorStatus.PENDING, false),
-        CloudConnector("webdav", "WebDAV", "Usuario + token", ConnectorStatus.PENDING, false),
+        CloudConnector("nextcloud", "Nextcloud", "WebDAV + app password", ConnectorStatus.NOT_CONFIGURED, false),
+        CloudConnector("webdav", "WebDAV", "Usuario + contraseña", ConnectorStatus.NOT_CONFIGURED, false),
         CloudConnector("s3", "S3 compatible", "Access key", ConnectorStatus.PENDING, false),
         CloudConnector("local", "Backup local (ZIP)", "Ninguna", ConnectorStatus.CONNECTED, true),
     )

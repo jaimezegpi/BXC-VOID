@@ -1,9 +1,12 @@
 package com.bxc.voidline.data.ai
 
-import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.UUID
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
 
 data class HttpResponse(val code: Int, val body: ByteArray, val contentType: String?) {
     val text: String get() = body.toString(Charsets.UTF_8)
@@ -15,30 +18,28 @@ sealed interface Part {
     data class File(val name: String, val filename: String, val mime: String, val bytes: ByteArray) : Part
 }
 
-/** Minimal blocking HTTP client (HttpURLConnection). Call from an IO dispatcher. */
-open class Http(private val connectTimeoutMs: Int = 15_000, private val readTimeoutMs: Int = 180_000) {
+/**
+ * Minimal blocking HTTP client on OkHttp (any method, including WebDAV PROPFIND/MKCOL).
+ * Call from an IO dispatcher.
+ */
+open class Http(connectTimeoutMs: Long = 15_000, readTimeoutMs: Long = 180_000) {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
+        .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+        .writeTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+        .followRedirects(true)
+        .build()
 
     open fun request(method: String, url: String, headers: Map<String, String> = emptyMap(), body: ByteArray? = null, contentType: String? = null): HttpResponse {
-        val c = URL(url).openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = method
-            c.connectTimeout = connectTimeoutMs
-            c.readTimeout = readTimeoutMs
-            c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", "BXC-Voidline/0.1")
-            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-            if (body != null) {
-                c.doOutput = true
-                contentType?.let { c.setRequestProperty("Content-Type", it) }
-                c.setFixedLengthStreamingMode(body.size)
-                c.outputStream.use { it.write(body) }
-            }
-            val code = c.responseCode
-            val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
-            return HttpResponse(code, bytes, c.contentType)
-        } finally {
-            c.disconnect()
+        val rb = when {
+            body != null -> body.toRequestBody(contentType?.toMediaTypeOrNull())
+            method in setOf("POST", "PUT", "PATCH", "PROPPATCH") -> ByteArray(0).toRequestBody(null)
+            else -> null
+        }
+        val req = Request.Builder().url(url).method(method, rb).header("User-Agent", "BXC-Voidline/0.1")
+        headers.forEach { (k, v) -> req.header(k, v) }
+        client.newCall(req.build()).execute().use { r ->
+            return HttpResponse(r.code, r.body?.bytes() ?: ByteArray(0), r.header("Content-Type"))
         }
     }
 
@@ -48,20 +49,15 @@ open class Http(private val connectTimeoutMs: Int = 15_000, private val readTime
         request("POST", url, headers, json.toByteArray(Charsets.UTF_8), "application/json")
 
     fun postMultipart(url: String, parts: List<Part>, headers: Map<String, String> = emptyMap()): HttpResponse {
-        val boundary = "----bxc" + UUID.randomUUID().toString().replace("-", "")
-        val out = ByteArrayOutputStream()
-        fun w(s: String) = out.write(s.toByteArray(Charsets.UTF_8))
+        val mb = MultipartBody.Builder().setType(MultipartBody.FORM)
         parts.forEach { p ->
-            w("--$boundary\r\n")
             when (p) {
-                is Part.Field -> { w("Content-Disposition: form-data; name=\"${p.name}\"\r\n\r\n"); w(p.value); w("\r\n") }
-                is Part.File -> {
-                    w("Content-Disposition: form-data; name=\"${p.name}\"; filename=\"${p.filename}\"\r\n")
-                    w("Content-Type: ${p.mime}\r\n\r\n"); out.write(p.bytes); w("\r\n")
-                }
+                is Part.Field -> mb.addFormDataPart(p.name, p.value)
+                is Part.File -> mb.addFormDataPart(p.name, p.filename, p.bytes.toRequestBody(p.mime.toMediaType()))
             }
         }
-        w("--$boundary--\r\n")
-        return request("POST", url, headers, out.toByteArray(), "multipart/form-data; boundary=$boundary")
+        val body = mb.build()
+        val buf = okio.Buffer().also { body.writeTo(it) }.readByteArray()
+        return request("POST", url, headers, buf, body.contentType().toString())
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,11 +20,13 @@ import com.bxc.voidline.nav.Routes
 
 @Composable
 fun DirectorScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
+    val pluginContent by app.store.pluginContent.collectAsStateWithLifecycle()
+    val presets = MockData.directorPresets + pluginContent.directorPresets
     var sel by remember { mutableStateOf(MockData.directorPresets.first()) }
     var confirm by remember { mutableStateOf(false) }
     ConsoleScreen("Director", "Guía creativa", "09", onBack = back) {
         SplitPane(side = {
-            MockData.directorPresets.forEach { p -> SideItem(p.name, Icons.Outlined.Movie, selected = p == sel) { sel = p } }
+            presets.forEach { p -> SideItem(p.name, Icons.Outlined.Movie, selected = p == sel, trailing = if (p.id.contains('/')) "PLUGIN" else null) { sel = p } }
         }) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight().padding(12.dp)) {

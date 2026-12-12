@@ -7,7 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bxc.voidline.data.ai.AiProviders
 import com.bxc.voidline.data.ai.ProviderConfig
+import com.bxc.voidline.data.model.PluginManifest
+import com.bxc.voidline.data.model.PluginRepository
+import com.bxc.voidline.data.model.PluginTrust
 import com.bxc.voidline.data.model.UpdateState
+import com.bxc.voidline.data.updates.UpdateCheck
 import com.bxc.voidline.data.repo.BxcPersistence
 import com.bxc.voidline.data.repo.BxcStore
 import com.bxc.voidline.security.SecretStore
@@ -47,15 +51,39 @@ class AppState(
     var wifiOnly by mutableStateOf(true)
     var autoBackup by mutableStateOf(false)
     var backupPaused by mutableStateOf(false)
-    var lastBackup by mutableStateOf("Hoy, 17:42")
+    var lastBackup by mutableStateOf("Nunca")
+    /** WebDAV / Nextcloud target. Password lives in [secrets] under "webdav". */
+    var davConnector by mutableStateOf("")
+    var davUrl by mutableStateOf("")
+    var davUser by mutableStateOf("")
+    var backupPhotos by mutableStateOf(true)
+    var backupVideos by mutableStateOf(false)
+    var backupDerived by mutableStateOf(true)
 
     // Updates
-    var updateState by mutableStateOf(UpdateState.UPDATE_AVAILABLE)
+    var updateState by mutableStateOf(UpdateState.UP_TO_DATE)
+    var updateCheck by mutableStateOf<UpdateCheck?>(null)
     var updateChannel by mutableStateOf("stable")
     var autoCheckUpdates by mutableStateOf(true)
 
     // Repos added by user (custom plugin repositories)
     val customRepos = mutableStateListOf<String>()
+    /** Catalogs fetched from real repositories, by repository id. */
+    val remoteCatalogs = mutableStateMapOf<String, List<PluginManifest>>()
+    val repoSync = mutableStateMapOf<String, String>()
+    /** Custom repositories the user marked as trusted (installation allowed). */
+    val trustedRepos = mutableStateListOf<String>()
+
+    fun repositories(): List<PluginRepository> = MockData.repositories + customRepos.map { url ->
+        PluginRepository("u-" + Integer.toHexString(url.hashCode()), url.removePrefix("https://").removeSuffix(".git"), url,
+            "Git", PluginTrust.CUSTOM, repoSync["u-" + Integer.toHexString(url.hashCode())] ?: "Nunca", signed = false, isMock = false)
+    }
+
+    /** Sample catalog plus every manifest read from real repositories. */
+    fun allPlugins(): List<PluginManifest> {
+        val remote = remoteCatalogs.values.flatten()
+        return remote + MockData.catalog.filter { m -> remote.none { it.id == m.id } }
+    }
 
     /** Loads stored data and preferences. Call once at startup. */
     suspend fun restore() {
@@ -79,6 +107,9 @@ class AppState(
         put("backupPaused", backupPaused); put("lastBackup", lastBackup)
         put("updateChannel", updateChannel); put("autoCheckUpdates", autoCheckUpdates)
         put("connectors", JSONObject(connectorEnabled.toMap()))
+        put("davConnector", davConnector); put("davUrl", davUrl); put("davUser", davUser)
+        put("bkPhotos", backupPhotos); put("bkVideos", backupVideos); put("bkDerived", backupDerived)
+        put("customRepos", org.json.JSONArray(customRepos.toList())); put("trustedRepos", org.json.JSONArray(trustedRepos.toList()))
         put("providers", JSONObject().apply {
             providerConfigs.forEach { (id, c) -> put(id, JSONObject().put("endpoint", c.endpoint).put("model", c.model)) }
         })
@@ -88,12 +119,16 @@ class AppState(
         activeProviderId = j.optString("activeProvider", activeProviderId).takeIf { id -> AiProviders.all.any { it.id == id } } ?: activeProviderId
         showGrid = j.optBoolean("showGrid", showGrid); showHistogram = j.optBoolean("showHistogram", showHistogram)
         showInfo = j.optBoolean("showInfo", showInfo); homeBackgroundArt = j.optBoolean("homeBg", homeBackgroundArt)
-        simpleLensId = j.optString("simpleLens", simpleLensId).takeIf { id -> MockData.simpleLenses.any { it.id == id } } ?: simpleLensId
+        simpleLensId = j.optString("simpleLens", simpleLensId).ifEmpty { simpleLensId }
         compositeLensId = j.optString("compositeLens", "").ifEmpty { null }
         cloudConsent = j.optBoolean("cloudConsent", cloudConsent); wifiOnly = j.optBoolean("wifiOnly", wifiOnly)
         autoBackup = j.optBoolean("autoBackup", autoBackup); backupPaused = j.optBoolean("backupPaused", backupPaused)
         lastBackup = j.optString("lastBackup", lastBackup)
         updateChannel = j.optString("updateChannel", updateChannel); autoCheckUpdates = j.optBoolean("autoCheckUpdates", autoCheckUpdates)
+        davConnector = j.optString("davConnector", davConnector); davUrl = j.optString("davUrl", davUrl); davUser = j.optString("davUser", davUser)
+        backupPhotos = j.optBoolean("bkPhotos", backupPhotos); backupVideos = j.optBoolean("bkVideos", backupVideos); backupDerived = j.optBoolean("bkDerived", backupDerived)
+        j.optJSONArray("trustedRepos")?.let { a -> trustedRepos.clear(); for (i in 0 until a.length()) trustedRepos.add(a.getString(i)) }
+        j.optJSONArray("customRepos")?.let { a -> customRepos.clear(); for (i in 0 until a.length()) customRepos.add(a.getString(i)) }
         j.optJSONObject("connectors")?.let { c -> c.keys().forEach { k -> if (connectorEnabled.containsKey(k)) connectorEnabled[k] = c.getBoolean(k) } }
         j.optJSONObject("providers")?.let { pj ->
             pj.keys().forEach { id ->

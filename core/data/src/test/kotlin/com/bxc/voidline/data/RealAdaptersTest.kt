@@ -67,7 +67,7 @@ class RealAdaptersTest {
         assertEquals("POST /v1/images/edits", line)
         assertEquals("Bearer sk-test", headers["Authorization"])
         val text = String(body, Charsets.ISO_8859_1)
-        assertTrue(text.contains("name=\"model\"\r\n\r\ngpt-image-2"))
+        assertTrue(Regex("name=\"model\"[\\s\\S]{0,60}?\r\n\r\ngpt-image-2").containsMatchIn(text))
         assertTrue(text.contains("name=\"image\"; filename=\"input.jpg\""))
         assertTrue(text.contains("strong effect"))
     }

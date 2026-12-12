@@ -1,0 +1,7 @@
+{
+  "lensProfiles": [
+    { "id": "noir", "name": "Noir 1948", "description": "Viñeta profunda y grano fino. Para blanco y negro de alto contraste.", "look": { "vignette": 0.85, "grain": 0.14 } },
+    { "id": "scope", "name": "Scope 2.39", "description": "Formato panorámico 2.39:1 con viñeta leve.", "look": { "vignette": 0.35, "letterbox": true } },
+    { "id": "haze", "name": "Haze", "description": "Difusión suave y tinte cálido muy leve.", "look": { "vignette": 0.3, "soften": 0.08, "tint": "#14FFB070" } }
+  ]
+}

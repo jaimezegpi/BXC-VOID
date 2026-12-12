@@ -323,6 +323,12 @@ fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
     )
 }
 
+/** Indeterminate variant for work without known progress. */
+@Composable
+fun ProgressLine(modifier: Modifier = Modifier) {
+    LinearProgressIndicator(modifier = modifier.fillMaxWidth().height(3.dp), color = Void.Text, trackColor = Void.Line)
+}
+
 /** Simple confirmation dialog in VOIDLINE style. */
 @Composable
 fun VoidConfirm(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {

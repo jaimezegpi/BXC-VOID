@@ -1,0 +1,6 @@
+{
+  "directorPresets": [
+    { "id": "neon-rain", "name": "Calle mojada", "sceneType": "Urbano nocturno", "mood": "Melancólico", "framing": "Primer término desenfocado, sujeto a un tercio", "light": "Fuentes prácticas y reflejos", "fps": 24, "exposure": "-0.7 EV", "whiteBalance": "3600K", "movement": "Travelling lateral lento" },
+    { "id": "blue-hour", "name": "Hora azul", "sceneType": "Paisaje", "mood": "Sereno", "framing": "Horizonte bajo, cielo dominante", "light": "Luz residual difusa", "fps": 24, "exposure": "-0.3 EV", "whiteBalance": "6500K", "movement": "Estático en trípode" }
+  ]
+}

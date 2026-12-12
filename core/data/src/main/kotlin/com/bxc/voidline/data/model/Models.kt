@@ -85,6 +85,20 @@ data class LensProfile(
     /** True only when it maps to a real physical camera/lens on the device. */
     val physical: Boolean = false,
     val requiresCloud: Boolean = false,
+    /** Live digital look applied over the viewfinder. */
+    val look: LookParams? = null,
+    /** Plugin that contributed this profile, if any. */
+    val pluginId: String? = null,
+)
+
+/** Declarative look: no code, only parameters. */
+data class LookParams(
+    val vignette: Float = 0f,
+    val grain: Float = 0f,
+    val soften: Float = 0f,
+    val letterbox: Boolean = false,
+    /** ARGB hex like "#20FF8800" or null. */
+    val tint: String? = null,
 )
 
 enum class CinemaCategory(val label: String) {
@@ -144,6 +158,8 @@ data class PluginManifest(
     val trust: PluginTrust,
     /** Declarative plugins are data/API only; native ones need review. */
     val declarative: Boolean = true,
+    /** Absolute URL of the declarative package (JSON). Null for sample data. */
+    val packageUrl: String? = null,
 )
 
 data class InstalledPlugin(
@@ -160,6 +176,10 @@ data class PluginRepository(
     val trust: PluginTrust,
     val lastSync: String,
     val signed: Boolean,
+    /** Path of the catalog inside the repo. */
+    val catalogPath: String = "bxc-plugins.json",
+    /** True for sample repositories that are never fetched. */
+    val isMock: Boolean = true,
 )
 
 enum class ConnectorStatus(val label: String) {
@@ -178,6 +198,7 @@ data class CloudConnector(
 )
 
 enum class UpdateState(val label: String) {
+    CHECKING("CHECKING"),
     UP_TO_DATE("UP TO DATE"),
     UPDATE_AVAILABLE("UPDATE AVAILABLE"),
     DOWNLOADING("DOWNLOADING"),

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "name": "BXC Official",
+  "plugins": [
+    {
+      "id": "bxc.lens.noir", "name": "Noir Lens Pack", "version": "1.0.0", "author": "BXC",
+      "category": "LENS_PROFILES", "description": "Tres perfiles de lente simples: Noir 1948, Scope 2.39 y Haze. Solo parámetros, sin código.",
+      "minAppVersion": "0.1.0", "permissions": ["Agregar perfiles de lente"], "dependencies": [],
+      "sha256": "b140a6ad014f374ff2f6687882088dfe16ef023686d450a92efe1eb360c51d24", "package": "packages/bxc.lens.noir-1.0.0.json"
+    },
+    {
+      "id": "bxc.director.night", "name": "Director: Noche y hora azul", "version": "1.0.0", "author": "BXC",
+      "category": "CREATIVE_PACKS", "description": "Dos presets de Director para escenas nocturnas y hora azul.",
+      "minAppVersion": "0.1.0", "permissions": ["Agregar presets de Director"], "dependencies": [],
+      "sha256": "266fe3c08766ff338dd24cc7a0f3dbc4f5a3a37c7e34e6ae53822e821896725e", "package": "packages/bxc.director.night-1.0.0.json"
+    }
+  ]
+}

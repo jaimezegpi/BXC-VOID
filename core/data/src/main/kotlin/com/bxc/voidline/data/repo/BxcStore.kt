@@ -41,8 +41,10 @@ class BxcStore(
             _projects.value = snap.projects
             _assets.value = snap.assets.sortedByDescending { it.createdAt }
             _installed.value = snap.installed.mapNotNull { r ->
-                MockData.catalog.firstOrNull { it.id == r.manifestId }?.let { InstalledPlugin(it.copy(version = r.version), r.enabled, r.previousVersion) }
+                val m = MockData.catalog.firstOrNull { it.id == r.manifestId } ?: p.getSetting(pluginKey(r.manifestId))?.let { decodeInstalled(it)?.first }
+                m?.let { InstalledPlugin(it.copy(version = r.version), r.enabled, r.previousVersion) }
             }
+            _pluginContent.value = loadContent()
         }
         val ctxId = p.getSetting(KEY_CONTEXT)
         _context.value = _projects.value.firstOrNull { it.id == ctxId }?.let { WorkContext.InProject(it) } ?: WorkContext.FreeSpace
@@ -61,6 +63,33 @@ class BxcStore(
         listOf(InstalledPlugin(MockData.catalog[0], enabled = true, previousVersion = "1.1.0"))
     )
     val installed: StateFlow<List<InstalledPlugin>> = _installed.asStateFlow()
+
+    private val _pluginContent = MutableStateFlow(com.bxc.voidline.data.plugins.PluginContent())
+    /** Content contributed by installed and enabled real plugins. */
+    val pluginContent: StateFlow<com.bxc.voidline.data.plugins.PluginContent> = _pluginContent.asStateFlow()
+
+    private suspend fun loadContent(): com.bxc.voidline.data.plugins.PluginContent {
+        val p = persistence ?: return com.bxc.voidline.data.plugins.PluginContent()
+        val cat = com.bxc.voidline.data.plugins.PluginCatalog()
+        return _installed.value.filter { it.enabled }.mapNotNull { ip ->
+            p.getSetting(pluginKey(ip.manifest.id))?.let { decodeInstalled(it) }?.let { (_, pkg) -> runCatching { cat.parseContent(pkg, ip.manifest.id) }.getOrNull() }
+        }.fold(com.bxc.voidline.data.plugins.PluginContent()) { a, b -> a + b }
+    }
+
+    /** Installs a real plugin whose package was already downloaded and hash-verified. */
+    suspend fun installPackage(manifest: PluginManifest, packageJson: String): ManifestCheck {
+        val check = validateManifest(manifest, MockData.APP_VERSION)
+        if (check !is ManifestCheck.Valid) return check
+        val content = runCatching { com.bxc.voidline.data.plugins.PluginCatalog().parseContent(packageJson, manifest.id) }.getOrNull()
+            ?: return ManifestCheck.Invalid(listOf("Paquete inválido"))
+        persistence?.putSetting(pluginKey(manifest.id), encodeInstalled(manifest, packageJson))
+        _installed.update { l -> l.filterNot { it.manifest.id == manifest.id } + InstalledPlugin(manifest, enabled = true) }
+        saveInstalled()
+        _pluginContent.value = if (persistence != null) loadContent() else _pluginContent.value + content
+        return check
+    }
+
+    private fun refreshContent() { val p = persistence ?: return; scope?.launch { _pluginContent.value = loadContent() } }
 
     fun setContext(ctx: WorkContext) {
         _context.value = ctx
@@ -140,6 +169,16 @@ class BxcStore(
         return a
     }
 
+    /** Adds restored projects/assets. Never replaces existing ones. */
+    fun importRestored(projects: List<Project>, assets: List<Asset>) {
+        val newProjects = projects.filter { p -> _projects.value.none { it.id == p.id } }
+        val newAssets = assets.filter { a -> _assets.value.none { it.id == a.id } }
+        _projects.update { it + newProjects }
+        _assets.update { (newAssets + it).sortedByDescending { a -> a.createdAt } }
+        newProjects.forEach { p -> persist { saveProject(p) } }
+        newAssets.forEach { a -> persist { saveAsset(a) } }
+    }
+
     fun moveAsset(assetId: String, projectId: String?) {
         _assets.update { l -> l.map { if (it.id == assetId) it.copy(projectId = projectId) else it } }
         saveAsset(assetId)
@@ -162,9 +201,15 @@ class BxcStore(
     fun setEnabled(id: String, enabled: Boolean) {
         _installed.update { l -> l.map { if (it.manifest.id == id) it.copy(enabled = enabled) else it } }
         saveInstalled()
+        refreshContent()
     }
 
-    fun uninstall(id: String) { _installed.update { l -> l.filterNot { it.manifest.id == id } }; saveInstalled() }
+    fun uninstall(id: String) {
+        _installed.update { l -> l.filterNot { it.manifest.id == id } }
+        saveInstalled()
+        persist { putSetting(pluginKey(id), "") }
+        refreshContent()
+    }
 
     fun rollback(id: String) {
         _installed.update { l ->
@@ -179,6 +224,16 @@ class BxcStore(
     companion object {
         const val KEY_INSTALL_ID = "install_id"
         const val KEY_CONTEXT = "context"
+        fun pluginKey(id: String) = "plugin:$id"
+        fun encodeInstalled(m: PluginManifest, pkg: String): String = kotlinx.serialization.json.buildJsonObject {
+            put("manifest", com.bxc.voidline.data.plugins.encodeManifest(m))
+            put("package", kotlinx.serialization.json.JsonPrimitive(pkg))
+        }.toString()
+        fun decodeInstalled(s: String): Pair<PluginManifest, String>? = runCatching {
+            val o = kotlinx.serialization.json.Json.parseToJsonElement(s) as kotlinx.serialization.json.JsonObject
+            val m = o["manifest"] as kotlinx.serialization.json.JsonObject
+            com.bxc.voidline.data.plugins.decodeManifest(m, "", PluginTrust.CUSTOM) to (o["package"] as kotlinx.serialization.json.JsonPrimitive).content
+        }.getOrNull()
         fun newInstallId() = "BXC-" + UUID.randomUUID().toString().take(8).uppercase()
     }
 }
