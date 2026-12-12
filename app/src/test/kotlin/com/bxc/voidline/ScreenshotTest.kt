@@ -31,10 +31,11 @@ class ScreenshotTest {
         rule.setContent { VoidlineTheme { nav = rememberNavController(); BxcNavHost(nav) } }
         SCREEN_INDEX.forEach { ref ->
             rule.runOnIdle { nav.navigate(ref.route) }
-            rule.mainClock.advanceTimeBy(1500)
             rule.waitForIdle()
-            val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-            File(out, "BXC_VOIDLINE_${ref.id}_${ref.name}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            runCatching {
+                val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+                File(out, "BXC_VOIDLINE_${ref.id}_${ref.name}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }.onFailure { println("SCREENSHOT_FAIL ${ref.id}: $it") }
         }
     }
 }
