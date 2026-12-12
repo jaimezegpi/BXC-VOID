@@ -28,6 +28,12 @@ jobs:
           path: "**/build/reports/tests/"
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: app/build/screenshots/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
         with:
           name: bxc-voidline-debug-apk
           path: app/build/outputs/apk/debug/*.apk
