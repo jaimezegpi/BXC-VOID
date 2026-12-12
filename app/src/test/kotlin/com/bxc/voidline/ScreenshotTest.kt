@@ -1,10 +1,9 @@
 package com.bxc.voidline
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,12 +17,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Renders every reference screen to build/screenshots for visual review (CI artifact). */
+/** Renders every reference screen to build/screenshots for visual review. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi")
 class ScreenshotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun captureAllScreens() {
         val out = File("build/screenshots").apply { mkdirs() }
@@ -33,8 +32,11 @@ class ScreenshotTest {
             rule.runOnIdle { nav.navigate(ref.route) }
             rule.waitForIdle()
             runCatching {
-                val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
-                File(out, "BXC_VOIDLINE_${ref.id}_${ref.name}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val v = rule.activity.window.decorView
+                val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+                v.draw(Canvas(bmp))
+                val small = Bitmap.createScaledBitmap(bmp, v.width / 2, v.height / 2, true)
+                File(out, "BXC_VOIDLINE_${ref.id}_${ref.name}.png").outputStream().use { small.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }.onFailure { println("SCREENSHOT_FAIL ${ref.id}: $it") }
         }
     }
