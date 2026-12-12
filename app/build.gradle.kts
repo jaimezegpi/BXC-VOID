@@ -57,3 +57,7 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
 }
+
+tasks.withType<Test>().configureEach {
+    testLogging { showStandardStreams = true }
+}
