@@ -3,6 +3,7 @@ package com.bxc.voidline.designsystem.art
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -19,7 +20,7 @@ import kotlin.random.Random
  */
 @Composable
 fun GenerativeArt(kind: ArtKind, modifier: Modifier = Modifier, seed: Int = kind.ordinal, tone: Float = 1f) {
-    Canvas(modifier) {
+    Canvas(modifier.clipToBounds()) {
         val r = Random(seed * 7919 + 13)
         when (kind) {
             ArtKind.MOUNTAIN -> { sky(0.08f, 0.42f, tone); mountains(r, 0.68f, tone); water(0.68f, tone) }
@@ -56,20 +57,23 @@ private fun DrawScope.ground(y: Float, t: Float) {
 
 private fun DrawScope.mountains(r: Random, base: Float, t: Float) {
     val w = size.width; val h = size.height
+    // Far to near: far ranges are lighter (atmospheric perspective), near ones darker.
+    val shades = floatArrayOf(0.42f, 0.26f, 0.10f)
+    val heights = floatArrayOf(0.42f, 0.30f, 0.16f)
     for (layer in 0..2) {
         val p = Path()
         p.moveTo(0f, h * base)
         var x = 0f
-        val peakH = h * (0.30f - layer * 0.07f)
-        while (x <= w) {
-            val y = h * base - peakH * (0.35f + r.nextFloat() * 0.65f)
+        val step = w / (14 + layer * 10)
+        var y = h * base - h * heights[layer] * 0.5f
+        while (x <= w + step) {
+            y = (y + (r.nextFloat() - 0.5f) * h * heights[layer] * 0.55f)
+                .coerceIn(h * base - h * heights[layer], h * base - h * heights[layer] * 0.15f)
             p.lineTo(x, y)
-            x += w / (7 + layer * 3)
+            x += step * (0.5f + r.nextFloat())
         }
         p.lineTo(w, h * base); p.close()
-        drawPath(p, g((0.12f + layer * 0.10f) * t))
-        // snow highlights
-        drawPath(p, g(0.75f * t).copy(alpha = 0.06f + 0.04f * (2 - layer)))
+        drawPath(p, Brush.verticalGradient(listOf(g((shades[layer] + 0.25f) * t), g(shades[layer] * t)), startY = h * (base - heights[layer]), endY = h * base))
     }
 }
 

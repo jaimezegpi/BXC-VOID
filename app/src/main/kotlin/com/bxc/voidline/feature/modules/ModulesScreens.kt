@@ -41,7 +41,7 @@ fun ModulesScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
             SideItem("Todo", Icons.Outlined.Apps, cat == null) { cat = null }
             PluginCategory.entries.forEach { c -> SideItem(c.label, catIcons[c], cat == c, showChevron = true) { cat = c } }
             SectionLabel("  Repositorios")
-            MockData.repositories.forEach { r -> SideItem(r.name, Icons.Outlined.Storage, trailing = r.trust.name.take(3)) { go(Routes.repo(r.id)) } }
+            MockData.repositories.forEach { r -> SideItem(r.name, Icons.Outlined.Storage) { go(Routes.repo(r.id)) } }
         }) {
             Column(Modifier.fillMaxSize()) {
                 SegmentedTabs(listOf("Explorar", "Instalados"), tab, { tab = it }, Modifier.padding(horizontal = 8.dp))

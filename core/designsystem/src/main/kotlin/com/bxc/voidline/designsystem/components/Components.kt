@@ -191,13 +191,22 @@ fun LabeledSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit, 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabeledSlider(label: String, value: Float, onChange: (Float) -> Unit, valueText: String = "${(value * 100).toInt()}%", enabled: Boolean = true) {
+    val colors = SliderDefaults.colors(thumbColor = Void.Text, activeTrackColor = Void.Text, inactiveTrackColor = Void.LineStrong)
     Column(Modifier.fillMaxWidth()) {
         Row { Text(label, style = MaterialTheme.typography.bodySmall, color = Void.TextDim, modifier = Modifier.weight(1f)); Text(valueText, style = MaterialTheme.typography.bodySmall, color = Void.Text) }
         Slider(
-            value = value, onValueChange = onChange, enabled = enabled,
-            colors = SliderDefaults.colors(thumbColor = Void.Text, activeTrackColor = Void.Text, inactiveTrackColor = Void.LineStrong),
+            value = value, onValueChange = onChange, enabled = enabled, colors = colors,
+            modifier = Modifier.height(32.dp),
+            thumb = { Box(Modifier.size(width = 3.dp, height = 18.dp).background(Void.Text)) },
+            track = { state ->
+                SliderDefaults.Track(
+                    sliderState = state, modifier = Modifier.height(2.dp), colors = colors,
+                    drawStopIndicator = null, thumbTrackGapSize = 0.dp,
+                )
+            },
         )
     }
 }
