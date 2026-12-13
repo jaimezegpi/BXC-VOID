@@ -115,11 +115,12 @@ fun AiStudioScreen(app: AppState, assetId: String, go: (String) -> Unit, back: (
     }) {
         SplitPane(sideWidth = 220.dp, side = {
             capIcons.forEach { (c, icon) ->
-                SideItem(c.label, icon, selected = c == cap, trailing = if (c in info.capabilities) null else "—") { cap = c; update = null; promptEdited = false }
+                SideItem(c.label, icon, selected = c == cap, trailing = if (c in info.capabilities) null else "N/D") { cap = c; update = null; promptEdited = false }
             }
         }) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp)) {
+            // Natural sizes and one scroll: the preview never gets squeezed on short screens.
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Box(Modifier.fillMaxWidth().height(240.dp).padding(12.dp)) {
                     if (asset == null) StateView(UiState.EMPTY, "Importa o elige una imagen.", actionLabel = "Elegir", onAction = { pickAsset = true })
                     else {
                         val last = asset.versions.last()

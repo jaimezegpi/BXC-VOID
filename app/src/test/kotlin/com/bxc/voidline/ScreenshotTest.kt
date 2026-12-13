@@ -20,7 +20,7 @@ import java.io.File
 /** Renders every reference screen to build/screenshots for visual review. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w960dp-h540dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "w780dp-h320dp-land-xhdpi")
 class ScreenshotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
