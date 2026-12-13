@@ -112,7 +112,7 @@ object LensJobs {
             val info = AiProviders.all.firstOrNull { it.id == app.activeProviderId }
             val adapter = info?.let { AiProviders.adapterFor(it) }
             val secret = if (info?.requiresKey == true) app.secrets?.get(info.id) else null
-            val canCloud = cloud != null && info != null && adapter != null && !adapter.isMock && app.cloudConsent &&
+            val canCloud = cloud != null && info != null && adapter != null && !adapter.isMock && (info.kind == ProviderKind.LOCAL || app.cloudConsent) &&
                 cloud.capability in info.capabilities && (!info.requiresKey || !secret.isNullOrBlank())
             var cloudNote = ""
             if (canCloud) {

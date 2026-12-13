@@ -52,11 +52,13 @@ fun FramePanel(app: AppState, source: Asset?, durationMs: Long?, go: (String) ->
 
     val real = source != null && !source.isMock && source.uri != null && durationMs != null
     val plan = FramePlan(durationMs ?: 0, fps, if (aiId.isEmpty()) 1 else keyEvery, aiId.isNotEmpty(), blend)
-    val est = plan.estimate(cost.replace(',', '.').toDoubleOrNull() ?: 0.0)
+    val provider0 = aiProviders.firstOrNull { it.id == aiId }
+    val est = plan.estimate(if (provider0?.kind == com.bxc.voidline.data.ai.ProviderKind.LOCAL) 0.0 else cost.replace(',', '.').toDoubleOrNull() ?: 0.0, secondsPerAiCall = if (provider0?.kind == com.bxc.voidline.data.ai.ProviderKind.LOCAL) 8.0 else 25.0)
     val provider = aiProviders.firstOrNull { it.id == aiId }
-    val needsKey = provider != null && app.providerConfigs.getValue(provider.id).apiKeyRef == null
+    val needsKey = provider != null && provider.requiresKey && app.providerConfigs.getValue(provider.id).apiKeyRef == null
+    val needsConsent = provider != null && provider.kind == com.bxc.voidline.data.ai.ProviderKind.CLOUD && !app.cloudConsent
     val tooLong = plan.frameCount > FramePlan.MAX_FRAMES
-    val canStart = real && !running && (lensId.isNotEmpty() || aiId.isNotEmpty()) && !needsKey && (provider == null || app.cloudConsent) && !tooLong &&
+    val canStart = real && !running && (lensId.isNotEmpty() || aiId.isNotEmpty()) && !needsKey && !needsConsent && !tooLong &&
         (provider == null || (prompt.isNotBlank() && !prompt.contains(PromptLibrary.PLACEHOLDER)))
 
     fun spec() = FrameJobSpec(
@@ -93,7 +95,7 @@ fun FramePanel(app: AppState, source: Asset?, durationMs: Long?, go: (String) ->
 
         SectionLabel("4 · IA de imagen")
         Chips(listOf("" to "Ninguna") + aiProviders.map { it.id to it.name }, aiId) { aiId = it }
-        if (aiProviders.isEmpty()) Text("No hay proveedores de imagen con edición. Configura OpenAI en AI HUB.", style = MaterialTheme.typography.labelSmall, color = Void.Warn)
+        if (aiProviders.isEmpty()) Text("No hay proveedores de imagen con edición. Configura OpenAI o Pinokio en AI HUB.", style = MaterialTheme.typography.labelSmall, color = Void.Warn)
         if (provider != null) {
             Chips(listOf(AiCapability.STYLE, AiCapability.RELIGHT, AiCapability.ENHANCE).filter { it in provider.capabilities }.map { it.name to it.label }, cap.name) {
                 cap = AiCapability.valueOf(it); prompt = PromptLibrary.builtIn.first { p -> p.capability == cap }.text
@@ -105,9 +107,10 @@ fun FramePanel(app: AppState, source: Asset?, durationMs: Long?, go: (String) ->
             Text("IA en keyframes: cada $keyEvery frames", style = MaterialTheme.typography.labelMedium, color = Void.Text)
             Chips(FramePlan.KEY_OPTIONS.map { it.toString() to if (it == 1) "Todos" else "1 de $it" }, keyEvery.toString()) { keyEvery = it.toInt() }
             Text("Entre keyframes se funde de uno al siguiente: menos llamadas y menos parpadeo, pero con movimiento rápido puede verse doble.", style = MaterialTheme.typography.labelSmall, color = Void.TextMuted)
-            VoidTextField(cost, { cost = it }, "Costo por imagen (USD, según tu plan)")
+            if (provider.kind == com.bxc.voidline.data.ai.ProviderKind.CLOUD) VoidTextField(cost, { cost = it }, "Costo por imagen (USD, según tu plan)")
+            else Text("Local en tu PC vía Pinokio: sin costo. Seed fija en todos los frames para más continuidad.", style = MaterialTheme.typography.labelSmall, color = Void.TextMuted)
             if (needsKey) { StatusChip("Falta API key de ${provider.name}", Tone.WARN); VoidButton("Abrir AI HUB", { go(Routes.AI_HUB) }) }
-            if (!app.cloudConsent) LabeledSwitch("Autorizo enviar los frames a ${provider.name}", app.cloudConsent, { app.cloudConsent = it }, "Tiene coste por imagen.")
+            if (needsConsent) LabeledSwitch("Autorizo enviar los frames a ${provider.name}", app.cloudConsent, { app.cloudConsent = it }, "Tiene coste por imagen.")
         }
 
         SectionLabel("5 · Antiparpadeo y audio")
@@ -117,7 +120,7 @@ fun FramePanel(app: AppState, source: Asset?, durationMs: Long?, go: (String) ->
         SectionLabel("Estimación")
         KeyValue("Frames", if (real) "${est.frames}" else "—")
         KeyValue("Llamadas IA", if (real) "${est.aiCalls}" else "—")
-        KeyValue("Costo aprox.", if (real && provider != null) "US$ %.2f".format(est.costUsd) else "US$ 0 (local)")
+        KeyValue("Costo aprox.", if (real && provider != null && est.costUsd > 0) "US$ %.2f".format(est.costUsd) else "US$ 0 (local)")
         KeyValue("Tiempo aprox.", if (real) "%.0f min".format(maxOf(1.0, est.minutes)) else "—")
         if (tooLong) StatusChip("Máximo ${FramePlan.MAX_FRAMES} frames: baja los fps", Tone.WARN)
         if (!real) Text("Elige un video real grabado con la cámara.", style = MaterialTheme.typography.bodySmall, color = Void.Warn)

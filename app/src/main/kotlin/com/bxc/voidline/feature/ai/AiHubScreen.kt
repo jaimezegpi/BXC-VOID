@@ -50,7 +50,26 @@ fun AiHubScreen(app: AppState, back: () -> Unit) {
                 Text("Capacidades: " + info.capabilities.joinToString(" · ") { it.label }, style = MaterialTheme.typography.bodySmall, color = Void.Text)
                 Text("Coste: ${info.costNote}", style = MaterialTheme.typography.bodySmall, color = Void.Text)
                 Text("Docs: ${info.docsUrl}", style = MaterialTheme.typography.bodySmall, color = Void.TextMuted)
-                VoidTextField(endpoint, { endpoint = it }, "Endpoint")
+                VoidTextField(endpoint, { endpoint = it }, if (info.kind == ProviderKind.LOCAL) "URL de la app en tu PC (o solo la IP para detectar)" else "Endpoint")
+                if (info.id == AiProviders.pinokio.id) {
+                    var scanning by remember { mutableStateOf(false) }
+                    var found by remember { mutableStateOf<List<Pair<String, LocalImageApp>>?>(null) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        VoidButton(if (scanning) "Buscando…" else "Detectar app", {
+                            scanning = true
+                            scope.launch {
+                                found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PinokioAdapter().scan(endpoint) }
+                                found?.firstOrNull()?.let { endpoint = it.first; app.providerConfigs[info.id] = cfg.copy(endpoint = it.first) }
+                                scanning = false
+                            }
+                        }, enabled = !scanning)
+                        found?.let { f ->
+                            if (f.isEmpty()) StatusChip("Nada en puertos ${PinokioAdapter.PORTS.joinToString()}", Tone.WARN)
+                            else f.forEach { (u, a) -> StatusChip("${a.label} · ${u.substringAfter("://")}", Tone.OK) }
+                        }
+                    }
+                    Text("En Pinokio abre SD WebUI/Forge (con --api) o ComfyUI y copia la URL de red (no 127.0.0.1). El PC y el teléfono deben estar en la misma Wi-Fi. Modelo \"auto\" usa el cargado; o escribe el nombre exacto del checkpoint.", style = MaterialTheme.typography.bodySmall, color = Void.TextMuted)
+                }
                 VoidTextField(model, { model = it }, "Modelo")
                 if (info.requiresKey) VoidTextField(key, { key = it }, "API key", secret = true, placeholder = if (cfg.apiKeyRef != null) "•••• guardada" else "Pega tu key")
                 Text(

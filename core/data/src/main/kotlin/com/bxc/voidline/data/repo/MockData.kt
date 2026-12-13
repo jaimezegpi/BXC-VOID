@@ -4,7 +4,7 @@ import com.bxc.voidline.data.model.*
 
 /** Sample data for the prototype. Everything here is MOCK. */
 object MockData {
-    const val APP_VERSION = "0.1.5"
+    const val APP_VERSION = "0.1.6"
 
     val projects = listOf(
         Project("p-nat", "Naturaleza", "Paisajes y luz natural", "Monocromo alto contraste", "Documental", "Salidas al amanecer", ArtKind.MOUNTAIN, "d-land"),

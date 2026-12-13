@@ -140,7 +140,7 @@ object FrameEngine {
                     for (attempt in 1..2) {
                         val input = withContext(Dispatchers.IO) { f(d, "in", k).readBytes() }
                         var bytes: ByteArray? = null
-                        adapter.run(AiJobRequest(provider.id, spec.aiCapability, spec.assetId, prompt = spec.prompt, input = input, rawPrompt = true), cfg, secret).collect { u ->
+                        adapter.run(AiJobRequest(provider.id, spec.aiCapability, spec.assetId, mapOf("seed" to "1234"), prompt = spec.prompt, input = input, intensity = 0.5f, rawPrompt = true), cfg, secret).collect { u ->
                             if (u.state == AiJobState.DONE) bytes = u.output
                             if (u.state == AiJobState.FAILED) lastErr = u.message
                         }

@@ -148,13 +148,13 @@ object AiProviders {
         id = "pinokio",
         name = "Pinokio (local)",
         kind = ProviderKind.LOCAL,
-        capabilities = setOf(AiCapability.ENHANCE, AiCapability.GENERATE, AiCapability.UPSCALE, AiCapability.REMOVE, AiCapability.RELIGHT),
-        defaultEndpoint = "http://192.168.1.10:42000",
-        defaultModel = "app instalada (ComfyUI, SD WebUI...)",
+        capabilities = setOf(AiCapability.GENERATE, AiCapability.STYLE, AiCapability.ENHANCE, AiCapability.RELIGHT),
+        defaultEndpoint = "http://192.168.1.10:7860",
+        defaultModel = "auto",
         requiresKey = false,
         costNote = "Gratis. Usa la GPU de tu PC.",
         docsUrl = "https://github.com/pinokiocomputer/pinokio",
-        notes = "Pinokio es un lanzador, no una API universal. Cada app expone su propia API. Requiere puente LAN emparejado (fase futura).",
+        notes = "Apps de imagen lanzadas con Pinokio en tu red local: SD WebUI / Forge / A1111 (iniciada con --api) y ComfyUI. Se detecta sola. Modelo \"auto\" = el cargado (A1111) o el primer checkpoint (ComfyUI). Adaptador REAL.",
     )
     val pollinations = ProviderInfo(
         id = "pollinations",
@@ -188,6 +188,7 @@ object AiProviders {
         pollinations.id -> PollinationsAdapter(http)
         openai.id -> OpenAiImagesAdapter(http)
         domo.id -> DomoAiAdapter(http)
+        pinokio.id -> PinokioAdapter(http)
         else -> MockAiAdapter(info)
     }
 

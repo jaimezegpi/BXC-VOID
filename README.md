@@ -15,7 +15,7 @@ Prototipo: casi todo funciona sobre datos de muestra marcados **MOCK** en pantal
 | Grabación de video a `Movies/BXC` (con audio si hay permiso), miniatura y reproducción | Real |
 | AI Studio con Pollinations (texto a imagen, gratis) y OpenAI Images `gpt-image-2` (generar, mejorar, estilo, eliminar, reiluminar) | Real. El resultado se guarda como imagen nueva en `Pictures/BXC` y como versión nueva |
 | Cinema Engine con DomoAI video a video: preview 3 s, render hasta 10 s, guardado como versión nueva | Real (requiere API key de DomoAI) |
-| Pinokio | Adaptador MOCK |
+| Pinokio (LAN): SD WebUI / Forge / A1111 (`/sdapi/v1/txt2img`, `img2img`) y ComfyUI (`/prompt`), con autodetección | Real (requiere la app abierta en el PC, misma Wi-Fi) |
 | Update Center: GitHub Releases, descarga del APK, verificación SHA-256, instalador de Android | Real (no hay releases publicadas aún) |
 | Plugin Hub: catálogos desde repos GitHub/GitLab, hash del paquete, plugins que agregan lentes y presets de Director | Real. Catálogo oficial en `plugins/`. Repos "Comunidad" y "privado" de ejemplo siguen MOCK |
 | Backup Nextcloud / WebDAV: subida incremental, listado y restauración sin sobrescribir | Real (manual; programación automática pendiente) |
