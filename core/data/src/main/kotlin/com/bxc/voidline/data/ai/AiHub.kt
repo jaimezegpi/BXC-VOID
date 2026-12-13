@@ -71,6 +71,8 @@ data class AiJobRequest(
     val input: ByteArray? = null,
     /** 0..1 */
     val intensity: Float = 0.7f,
+    /** True when [prompt] is the complete, user-reviewed prompt and must be sent as is. */
+    val rawPrompt: Boolean = false,
 )
 
 interface AiProviderAdapter {

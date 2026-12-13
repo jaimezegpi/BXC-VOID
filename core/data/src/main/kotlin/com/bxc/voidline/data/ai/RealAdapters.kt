@@ -19,6 +19,10 @@ import kotlin.random.Random
 object AiPrompts {
     fun strength(i: Float) = when { i < 0.34f -> "subtle"; i < 0.67f -> "moderate"; else -> "strong" }
 
+    /** Final prompt for a request: the reviewed text as is, or the template filled with the user's text. */
+    fun resolve(r: AiJobRequest): String? =
+        if (r.rawPrompt) r.prompt.trim().takeIf { it.isNotEmpty() && !it.contains(PromptLibrary.PLACEHOLDER) } else build(r.capability, r.prompt, r.intensity)
+
     /** Returns null when the capability needs user text and none was given. */
     fun build(cap: AiCapability, userText: String, intensity: Float): String? {
         val t = userText.trim()
@@ -73,7 +77,7 @@ class PollinationsAdapter(private val http: Http = Http()) : AiProviderAdapter {
     override fun run(request: AiJobRequest, config: ProviderConfig, secret: String?): Flow<AiJobUpdate> = flow {
         if (!config.consentGiven) { emit(failed("Se requiere consentimiento antes de enviar contenido a ${info.name}")); return@flow }
         if (request.capability != AiCapability.GENERATE) { emit(failed("${info.name} solo genera imágenes desde texto")); return@flow }
-        val prompt = AiPrompts.build(request.capability, request.prompt, request.intensity) ?: run { emit(failed("Escribe qué quieres generar")); return@flow }
+        val prompt = AiPrompts.resolve(request) ?: run { emit(failed("Escribe qué quieres generar")); return@flow }
         emit(AiJobUpdate(AiJobState.PROCESSING, 0.3f, "Generando en Pollinations…"))
         val r = runCatching { runInterruptible(Dispatchers.IO) { http.get(url(config.endpoint, prompt, Random.nextInt(1, 1_000_000))) } }
             .getOrElse { emit(failed("Red: ${it.message}")); return@flow }
@@ -105,7 +109,7 @@ class OpenAiImagesAdapter(private val http: Http = Http()) : AiProviderAdapter {
         if (!config.consentGiven) { emit(failed("Se requiere consentimiento antes de enviar contenido a ${info.name}")); return@flow }
         if (secret.isNullOrBlank()) { emit(failed("AUTH: falta API key. Agrégala en AI HUB.")); return@flow }
         if (request.capability !in info.capabilities) { emit(failed("${info.name} no soporta ${request.capability.label}")); return@flow }
-        val prompt = AiPrompts.build(request.capability, request.prompt, request.intensity)
+        val prompt = AiPrompts.resolve(request)
             ?: run { emit(failed(if (request.capability == AiCapability.REMOVE) "Indica qué eliminar" else "Escribe una descripción")); return@flow }
         val auth = mapOf("Authorization" to "Bearer $secret")
         val generate = request.capability == AiCapability.GENERATE

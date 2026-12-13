@@ -22,6 +22,7 @@ import com.bxc.voidline.designsystem.components.*
 import com.bxc.voidline.designsystem.theme.Void
 import com.bxc.voidline.feature.AssetImage
 import com.bxc.voidline.feature.AssetThumb
+import com.bxc.voidline.feature.displayUri
 import com.bxc.voidline.nav.Routes
 
 @Composable
@@ -33,7 +34,8 @@ fun LibraryScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
     val list = assets.filter {
         when (filter) {
             "photo" -> it.type == AssetType.PHOTO; "video" -> it.type == AssetType.VIDEO
-            "fav" -> it.favorite; "derived" -> it.derivedCount > 0; "free" -> it.projectId == null; else -> true
+            "fav" -> it.favorite; "derived" -> it.derivedCount > 0; "free" -> it.projectId == null
+            "real" -> !it.isMock; "ai" -> it.versions.any { v -> v.origin == AssetOrigin.AI_DERIVED && v.uri != null }; "sample" -> it.isMock; else -> true
         } && it.title.contains(query, ignoreCase = true)
     }
     ConsoleScreen("Biblioteca", screenId = "10", onBack = back, actions = {
@@ -41,21 +43,26 @@ fun LibraryScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
     }) {
         SplitPane(sideWidth = 220.dp, side = {
             SideItem("Todo", Icons.Outlined.PhotoLibrary, filter == "all", assets.size.toString()) { filter = "all" }
+            SideItem("Mis capturas", Icons.Outlined.PhotoCamera, filter == "real", assets.count { !it.isMock }.toString()) { filter = "real" }
+            SideItem("Resultados IA", Icons.Outlined.AutoAwesome, filter == "ai", assets.count { a -> a.versions.any { it.origin == AssetOrigin.AI_DERIVED && it.uri != null } }.toString()) { filter = "ai" }
             SideItem("Fotos", Icons.Outlined.Image, filter == "photo") { filter = "photo" }
             SideItem("Videos", Icons.Outlined.Videocam, filter == "video") { filter = "video" }
             SideItem("Favoritos", Icons.Outlined.StarOutline, filter == "fav") { filter = "fav" }
             SideItem("Con versiones", Icons.Outlined.History, filter == "derived") { filter = "derived" }
             SideItem("Espacio Libre", Icons.Outlined.AllInclusive, filter == "free") { filter = "free" }
+            SideItem("Ejemplos (MOCK)", Icons.Outlined.Science, filter == "sample") { filter = "sample" }
             SideItem("Proyectos ›", Icons.Outlined.Folder) { go(Routes.PROJECTS) }
         }) {
             Column(Modifier.fillMaxSize().padding(12.dp)) {
                 VoidTextField(query, { query = it }, "Buscar…")
                 Spacer(Modifier.height(8.dp))
-                if (list.isEmpty()) StateView(UiState.EMPTY, "Nada coincide con el filtro.")
+                if (list.isEmpty()) StateView(UiState.EMPTY, if (filter == "real" || filter == "ai") "Aún no hay elementos reales. Captura con la cámara o genera en AI Studio." else "Nada coincide con el filtro.")
                 else if (listMode) LazyColumn {
                     items(list, key = { it.id }) { a ->
                         Row(Modifier.fillMaxWidth().clickable { go(Routes.asset(a.id)) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GenerativeArt(a.art, Modifier.size(64.dp, 48.dp), seed = a.id.hashCode())
+                            val shown = a.displayUri
+                            if (shown != null) AssetImage(a, Modifier.size(64.dp, 48.dp), uriOverride = shown, maxSide = 160)
+                            else GenerativeArt(a.art, Modifier.size(64.dp, 48.dp), seed = a.id.hashCode())
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(a.title, style = MaterialTheme.typography.bodyMedium, color = Void.Text)
@@ -79,7 +86,7 @@ fun AssetDetailScreen(app: AppState, id: String, go: (String) -> Unit, back: () 
     val assets by app.store.assets.collectAsStateWithLifecycle()
     val projects by app.store.projects.collectAsStateWithLifecycle()
     val asset = assets.firstOrNull { it.id == id }
-    var versionIdx by remember { mutableIntStateOf(0) }
+    var versionIdx by remember(id) { mutableIntStateOf(maxOf(0, (asset?.versions?.size ?: 1) - 1)) }
     var moving by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     ConsoleScreen("Asset", asset?.title, "10", onBack = back) {

@@ -23,12 +23,17 @@ import com.bxc.voidline.designsystem.components.MockBadge
 import com.bxc.voidline.designsystem.components.StatusChip
 import com.bxc.voidline.designsystem.theme.Void
 
+/** Newest real file of an asset (latest AI version if any, else the original). */
+val Asset.displayUri: String? get() = versions.lastOrNull { it.uri != null }?.uri ?: uri
+
 /** Thumbnail for an asset. Real captures show their metadata; sample data shows placeholder art. */
 @Composable
 fun AssetThumb(asset: Asset, modifier: Modifier = Modifier, showTitle: Boolean = true, onClick: () -> Unit) {
     Column(modifier.border(1.dp, Void.Line).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f)) {
-            GenerativeArt(asset.art, Modifier.fillMaxSize(), seed = asset.id.hashCode())
+            val shown = asset.displayUri
+            if (shown != null) AssetImage(asset, Modifier.fillMaxSize(), uriOverride = shown, maxSide = 480)
+            else GenerativeArt(asset.art, Modifier.fillMaxSize(), seed = asset.id.hashCode())
             Row(Modifier.align(Alignment.TopEnd).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (asset.favorite) Icon(Icons.Outlined.Star, "Favorito", tint = Void.Text, modifier = Modifier.size(14.dp))
                 if (asset.type == AssetType.VIDEO) Icon(Icons.Outlined.Videocam, "Video", tint = Void.Text, modifier = Modifier.size(14.dp))
@@ -44,7 +49,7 @@ fun AssetThumb(asset: Asset, modifier: Modifier = Modifier, showTitle: Boolean =
 
 /** Loads a real capture from a content URI (downsampled). Falls back to placeholder art. */
 @Composable
-fun AssetImage(asset: Asset, modifier: Modifier = Modifier, uriOverride: String? = null) {
+fun AssetImage(asset: Asset, modifier: Modifier = Modifier, uriOverride: String? = null, maxSide: Int = 1600) {
     val uri = uriOverride ?: asset.uri
     if (uri == null) { GenerativeArt(asset.art, modifier, seed = asset.id.hashCode()); return }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -56,7 +61,7 @@ fun AssetImage(asset: Asset, modifier: Modifier = Modifier, uriOverride: String?
                 val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
                 var sample = 1
-                while (bounds.outWidth / sample > 1600) sample *= 2
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
                 context.contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) }
             }.getOrNull()
         }

@@ -45,6 +45,8 @@ class AppState(
     var simpleLensId by mutableStateOf("l-24")
     var compositeLensId by mutableStateOf<String?>(null)
     var cloudConsent by mutableStateOf(false)
+    /** User's own AI prompts. */
+    val customPrompts = mutableStateListOf<com.bxc.voidline.data.ai.PromptPreset>()
 
     // Cloud
     val connectorEnabled = mutableStateMapOf<String, Boolean>().apply { MockData.connectors.forEach { put(it.id, it.enabled) } }
@@ -108,6 +110,7 @@ class AppState(
         put("updateChannel", updateChannel); put("autoCheckUpdates", autoCheckUpdates)
         put("connectors", JSONObject(connectorEnabled.toMap()))
         put("davConnector", davConnector); put("davUrl", davUrl); put("davUser", davUser)
+        put("prompts", com.bxc.voidline.data.ai.PromptLibrary.encode(customPrompts.toList()))
         put("bkPhotos", backupPhotos); put("bkVideos", backupVideos); put("bkDerived", backupDerived)
         put("customRepos", org.json.JSONArray(customRepos.toList())); put("trustedRepos", org.json.JSONArray(trustedRepos.toList()))
         put("providers", JSONObject().apply {
@@ -127,6 +130,7 @@ class AppState(
         updateChannel = j.optString("updateChannel", updateChannel); autoCheckUpdates = j.optBoolean("autoCheckUpdates", autoCheckUpdates)
         davConnector = j.optString("davConnector", davConnector); davUrl = j.optString("davUrl", davUrl); davUser = j.optString("davUser", davUser)
         backupPhotos = j.optBoolean("bkPhotos", backupPhotos); backupVideos = j.optBoolean("bkVideos", backupVideos); backupDerived = j.optBoolean("bkDerived", backupDerived)
+        if (j.has("prompts")) { customPrompts.clear(); customPrompts.addAll(com.bxc.voidline.data.ai.PromptLibrary.decode(j.optString("prompts"))) }
         j.optJSONArray("trustedRepos")?.let { a -> trustedRepos.clear(); for (i in 0 until a.length()) trustedRepos.add(a.getString(i)) }
         j.optJSONArray("customRepos")?.let { a -> customRepos.clear(); for (i in 0 until a.length()) customRepos.add(a.getString(i)) }
         j.optJSONObject("connectors")?.let { c -> c.keys().forEach { k -> if (connectorEnabled.containsKey(k)) connectorEnabled[k] = c.getBoolean(k) } }

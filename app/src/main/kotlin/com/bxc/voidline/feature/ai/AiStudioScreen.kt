@@ -1,11 +1,14 @@
 package com.bxc.voidline.feature.ai
 
+import com.bxc.voidline.data.ai.PromptLibrary
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -56,27 +59,32 @@ fun AiStudioScreen(app: AppState, assetId: String, go: (String) -> Unit, back: (
     var job by remember { mutableStateOf<Job?>(null) }
     var askConsent by remember { mutableStateOf(false) }
     var pickAsset by remember { mutableStateOf(false) }
-    var prompt by remember { mutableStateOf("") }
+    var prompt by remember { mutableStateOf(PromptLibrary.default(AiCapability.ENHANCE, 0.7f)) }
+    /** True once the user typed or picked a prompt: intensity changes then stop rewriting it. */
+    var promptEdited by remember { mutableStateOf(false) }
+    var showPool by remember { mutableStateOf(false) }
+    var saveAs by remember { mutableStateOf(false) }
+    LaunchedEffect(cap, intensity) { if (!promptEdited) prompt = PromptLibrary.default(cap, intensity) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val info = AiProviders.all.first { it.id == app.activeProviderId }
     val adapter = remember(info.id) { AiProviders.adapterFor(info) }
     val supported = cap in info.capabilities
     val generate = cap == AiCapability.GENERATE
-    val needsPrompt = generate || cap == AiCapability.REMOVE
+    val promptReady = prompt.isNotBlank() && !prompt.contains(PromptLibrary.PLACEHOLDER)
     val realSourceMissing = !adapter.isMock && !generate && asset?.uri == null
 
     fun start() {
         val cfg = app.providerConfigs.getValue(info.id).copy(consentGiven = app.cloudConsent || info.kind == ProviderKind.LOCAL)
         val params = buildMap {
             put("intensidad", "${(intensity * 100).toInt()}%")
-            if (prompt.isNotBlank()) put("prompt", prompt.trim())
+            put("prompt", prompt.trim())
         }
         job = scope.launch {
             val secret = if (info.requiresKey) app.secrets?.get(info.id) else null
             val input = if (!adapter.isMock && !generate) asset?.uri?.let { u -> withContext(Dispatchers.IO) { MediaIO.readForUpload(context, u) } } else null
             if (!adapter.isMock && !generate && input == null) { update = AiJobUpdate(AiJobState.FAILED, 0f, "No se pudo leer la imagen original"); return@launch }
-            val req = AiJobRequest(info.id, cap, currentId, params, prompt = prompt, input = input, intensity = intensity)
+            val req = AiJobRequest(info.id, cap, currentId, params, prompt = prompt, input = input, intensity = intensity, rawPrompt = true)
             adapter.run(req, cfg, secret).collect { u ->
                 if (u.state != AiJobState.DONE) { update = u; return@collect }
                 val out = u.output
@@ -107,7 +115,7 @@ fun AiStudioScreen(app: AppState, assetId: String, go: (String) -> Unit, back: (
     }) {
         SplitPane(sideWidth = 220.dp, side = {
             capIcons.forEach { (c, icon) ->
-                SideItem(c.label, icon, selected = c == cap, trailing = if (c in info.capabilities) null else "—") { cap = c; update = null }
+                SideItem(c.label, icon, selected = c == cap, trailing = if (c in info.capabilities) null else "—") { cap = c; update = null; promptEdited = false }
             }
         }) {
             Column(Modifier.fillMaxSize()) {
@@ -133,10 +141,22 @@ fun AiStudioScreen(app: AppState, assetId: String, go: (String) -> Unit, back: (
                     Text(capText[cap].orEmpty(), style = MaterialTheme.typography.bodyMedium, color = Void.Text)
                     if (!supported) Text("${info.name} no soporta ${cap.label}. Elige otro proveedor en AI HUB.", style = MaterialTheme.typography.bodySmall, color = Void.Warn)
                     if (supported && realSourceMissing) Text("Esta es una imagen de muestra (MOCK). Elige una foto real capturada con la cámara para enviarla a ${info.name}.", style = MaterialTheme.typography.bodySmall, color = Void.Warn)
-                    if (supported && cap != AiCapability.ENHANCE) VoidTextField(
-                        prompt, { prompt = it },
-                        label = when (cap) { AiCapability.GENERATE -> "Describe la imagen"; AiCapability.REMOVE -> "¿Qué eliminar?"; AiCapability.STYLE -> "Estilo (opcional)"; AiCapability.RELIGHT -> "Luz deseada (opcional)"; else -> "Indicaciones" },
-                    )
+                    if (supported) {
+                        OutlinedTextField(
+                            prompt, { prompt = it; promptEdited = true }, Modifier.fillMaxWidth().padding(top = 4.dp), minLines = 2, maxLines = 4,
+                            label = { Text(if (generate) "Prompt · describe la imagen" else "Prompt que se enviará (editable)", style = MaterialTheme.typography.labelMedium) },
+                            placeholder = { Text(if (generate) "Ej.: paisaje de montaña al amanecer, niebla, plano general" else "", color = Void.TextMuted) },
+                            textStyle = MaterialTheme.typography.bodySmall, shape = RectangleShapeCompat,
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Void.Text, unfocusedBorderColor = Void.Line, focusedLabelColor = Void.Text, unfocusedLabelColor = Void.TextDim, cursorColor = Void.Text, focusedTextColor = Void.Text, unfocusedTextColor = Void.Text),
+                        )
+                        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            VoidButton("Prompts…", { showPool = true })
+                            VoidButton("Guardar como mío", { saveAs = true }, enabled = promptReady)
+                            VoidButton("Restablecer", { promptEdited = false; prompt = PromptLibrary.default(cap, intensity) }, enabled = promptEdited)
+                            if (prompt.contains(PromptLibrary.PLACEHOLDER)) Text("Reemplaza ${PromptLibrary.PLACEHOLDER} por lo que quieres.", style = MaterialTheme.typography.labelSmall, color = Void.Warn)
+                            else if (promptEdited) Text("Intensidad no cambia un prompt editado.", style = MaterialTheme.typography.labelSmall, color = Void.TextMuted)
+                        }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { LabeledSlider("Intensidad", intensity, { intensity = it }) }
                         Spacer(Modifier.width(16.dp))
@@ -144,7 +164,7 @@ fun AiStudioScreen(app: AppState, assetId: String, go: (String) -> Unit, back: (
                         if (running) VoidButton("Cancelar", { job?.cancel(); update = AiJobUpdate(AiJobState.CANCELLED, 0f, "Cancelado") })
                         else VoidButton("Aplicar", {
                             if (info.kind == ProviderKind.CLOUD && !app.cloudConsent) askConsent = true else start()
-                        }, primary = true, enabled = supported && (generate || asset != null) && !realSourceMissing && (!needsPrompt || prompt.isNotBlank()))
+                        }, primary = true, enabled = supported && (generate || asset != null) && !realSourceMissing && promptReady)
                     }
                     update?.let { u ->
                         ProgressLine(u.progress)
@@ -162,6 +182,42 @@ fun AiStudioScreen(app: AppState, assetId: String, go: (String) -> Unit, back: (
         onConfirm = { app.cloudConsent = true; askConsent = false; start() },
         onDismiss = { askConsent = false },
     )
+    if (showPool) {
+        val pool = PromptLibrary.forCapability(cap, app.customPrompts)
+        AlertDialog(
+            onDismissRequest = { showPool = false }, containerColor = Void.Panel, shape = RectangleShapeCompat,
+            title = { Text("PROMPTS · ${cap.label.uppercase()}", style = MaterialTheme.typography.titleSmall) },
+            text = {
+                Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                    if (pool.isEmpty()) Text("Sin prompts para esta función.", color = Void.TextDim)
+                    pool.forEach { pp ->
+                        Row(Modifier.fillMaxWidth().clickable { prompt = pp.text; promptEdited = true; showPool = false }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(pp.title, style = MaterialTheme.typography.bodyMedium, color = Void.Text)
+                                Text(pp.text, style = MaterialTheme.typography.bodySmall, color = Void.TextMuted, maxLines = 2)
+                            }
+                            if (pp.custom) {
+                                StatusChip("MÍO")
+                                IconButton(onClick = { app.customPrompts.removeAll { it.id == pp.id } }) { Icon(Icons.Outlined.Delete, "Borrar prompt", tint = Void.TextDim) }
+                            }
+                        }
+                        HorizontalDivider(color = Void.Line)
+                    }
+                }
+            },
+            confirmButton = { VoidButton("Cerrar", { showPool = false }) },
+        )
+    }
+    if (saveAs) {
+        var title by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { saveAs = false }, containerColor = Void.Panel, shape = RectangleShapeCompat,
+            title = { Text("GUARDAR PROMPT", style = MaterialTheme.typography.titleSmall) },
+            text = { Column { VoidTextField(title, { title = it }, "Nombre"); Text(prompt, style = MaterialTheme.typography.bodySmall, color = Void.TextMuted, maxLines = 4) } },
+            confirmButton = { VoidButton("Guardar", { app.customPrompts.add(0, PromptLibrary.newCustom(cap, title, prompt)); saveAs = false }, primary = true) },
+            dismissButton = { VoidButton("Cancelar", { saveAs = false }) },
+        )
+    }
     if (pickAsset) AlertDialog(
         onDismissRequest = { pickAsset = false }, containerColor = Void.Panel, shape = RectangleShapeCompat,
         title = { Text("ELEGIR IMAGEN", style = MaterialTheme.typography.titleSmall) },
