@@ -7,7 +7,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -32,7 +31,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(app.restored) {
                     if (app.restored) snapshotFlow { app.prefsJson() }.distinctUntilChanged().drop(1).debounce(400).collect { app.savePrefs(it) }
                 }
-                Box(Modifier.fillMaxSize().background(Void.Black).safeDrawingPadding()) {
+                // Insets are applied per screen: the camera draws its preview edge to edge.
+                Box(Modifier.fillMaxSize().background(Void.Black)) {
                     if (app.restored) BxcNavHost(app = app)
                     else StateView(UiState.LOADING, "Cargando biblioteca local…")
                 }

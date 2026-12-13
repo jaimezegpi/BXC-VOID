@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bxc.voidline.feature.displayUri
+import com.bxc.voidline.feature.AssetImage
 import com.bxc.voidline.AppState
 import com.bxc.voidline.data.model.ArtKind
 import com.bxc.voidline.data.model.AssetType
@@ -116,6 +118,14 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
         } else mockCapture(AssetType.PHOTO)
     }
 
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(Unit) {
+        val window = (view.context as? android.app.Activity)?.window
+        val ctrl = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+        ctrl?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        ctrl?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        onDispose { ctrl?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
     Box(Modifier.fillMaxSize().background(Void.Black)) {
         // Viewfinder
         if (realCamera) {
@@ -124,11 +134,13 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
             GenerativeArt(ArtKind.MOUNTAIN, Modifier.fillMaxSize())
         }
         LensLook(lens, Modifier.fillMaxSize())
+        // Preview and look fill the whole screen; controls stay clear of bars and cutouts.
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (overlay != "hide_all") ViewfinderOverlay(Modifier.fillMaxSize(), grid = app.showGrid)
 
         // Top bar
         if (overlay != "hide_all") Row(
-            Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Void.Black.copy(alpha = 0.7f), Color.Transparent))).padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 80.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = back) { Icon(Icons.Outlined.Close, "Cerrar cámara", tint = Void.Text) }
@@ -143,7 +155,7 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
             if (recording) { Box(Modifier.size(8.dp).clip(CircleShape).background(Void.Rec)); Text("  REC %02d:%02d   ".format(recSeconds / 60, recSeconds % 60), color = Void.Rec, style = MaterialTheme.typography.labelLarge) }
             if (app.showInfo) Text(if (video) "4K · 30 FPS" else "12MP  4:3", style = MaterialTheme.typography.labelLarge, color = Void.Text)
             Spacer(Modifier.width(12.dp))
-            Text(lens.name + if (lens.physical) " · FÍSICA" else if (lens.id in setOf("l-35", "l-50")) " · ZOOM DIGITAL" else " · LOOK", style = MaterialTheme.typography.labelSmall, color = Void.TextDim)
+            Text(lens.name + if (lens.physical) " · FÍSICA" else if (lens.id in setOf("l-35", "l-50")) " · ZOOM DIGITAL" else " · LOOK", style = MaterialTheme.typography.labelSmall, color = Void.TextDim, maxLines = 1)
         }
 
         if (!granted && asked && overlay == "none") {
@@ -159,7 +171,9 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
 
         // Right rail: consoles by intent
         if (overlay == "none") Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).background(Void.Black.copy(alpha = 0.55f)).border(1.dp, Void.Line),
+            // Own column on the right edge: the top bar and bottom controls reserve 80 dp so nothing overlaps.
+            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp, top = 8.dp, bottom = 8.dp).background(Void.Black.copy(alpha = 0.55f)).border(1.dp, Void.Line)
+                .verticalScroll(rememberScrollState()),
         ) {
             RailButton(Icons.Outlined.Tune, "Controles rápidos") { overlay = "quick" }
             RailButton(Icons.Outlined.Camera, "Lens Lab") { overlay = "lens_simple" }
@@ -181,12 +195,12 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
                 "director" -> DirectorTip(app, onClose = { overlay = "none" }, openDirector = { go(Routes.DIRECTOR) })
             }
             Row(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Void.Black.copy(alpha = 0.85f)))).padding(horizontal = 24.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 80.dp, top = 8.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val last = assets.firstOrNull()
                 Box(Modifier.size(56.dp).border(1.dp, Void.LineStrong).clickable { go(Routes.GALLERY) }.semantics { contentDescription = "Galería" }) {
-                    if (last != null) GenerativeArt(last.art, Modifier.fillMaxSize(), seed = last.id.hashCode())
+                    if (last != null) { val u = last.displayUri; if (u != null) AssetImage(last, Modifier.fillMaxSize(), uriOverride = u, maxSide = 200) else GenerativeArt(last.art, Modifier.fillMaxSize(), seed = last.id.hashCode()) }
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -208,7 +222,6 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
                     facing = if (facing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                     manual = ManualSettings()
                 }, enabled = caps?.hasFront != false && !recording) { Icon(Icons.Outlined.Cameraswitch, "Cambiar cámara", tint = Void.Text) }
-                IconButton(onClick = { overlay = if (overlay == "quick") "none" else "quick" }) { Icon(Icons.Outlined.Tune, "Ajustes rápidos", tint = Void.Text) }
             }
         }
 
@@ -222,12 +235,13 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
+        }
     }
 }
 
 @Composable
 private fun RailButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(52.dp)) { Icon(icon, label, tint = Void.Text) }
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) { Icon(icon, label, tint = Void.Text) }
 }
 
 /** Live digital look from the lens profile's declarative [LookParams] (built-in or plugin). */
