@@ -182,7 +182,7 @@ object FrameEngine {
         // 4. Encode H.264 + copy original audio.
         status(FramePhase.ENCODE, 0, n, "Codificando H.264…")
         val mp4 = File(d, "result.mp4")
-        withContext(Dispatchers.IO) { encode(ctx, spec, d, n, mp4) { done -> status(FramePhase.ENCODE, done, n, "Codificando ${done}/$n") } }
+        withContext(Dispatchers.IO) { encode(ctx, spec, d, n) { done -> status(FramePhase.ENCODE, done, n, "Codificando ${done}/$n") } }
         val saved = withContext(Dispatchers.IO) { MediaIO.saveVideo(ctx, mp4.readBytes(), "BXC_FRAMES") } ?: error("No se pudo guardar el video")
         val params = buildMap {
             put("modo", "frame a frame"); put("fps", spec.fps.toString()); put("frames", n.toString())
