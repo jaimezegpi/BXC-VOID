@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bxc.voidline.data.model.LookParams
+import com.bxc.voidline.data.lens.CompositeRecipes
 import com.bxc.voidline.feature.displayUri
 import com.bxc.voidline.feature.AssetImage
 import com.bxc.voidline.AppState
@@ -74,6 +76,9 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
     val ctx by app.store.context.collectAsStateWithLifecycle()
     val pluginContent by app.store.pluginContent.collectAsStateWithLifecycle()
     val lens = (MockData.simpleLenses + pluginContent.lensProfiles).firstOrNull { it.id == app.simpleLensId } ?: MockData.simpleLenses.first()
+    val composite = MockData.compositeLenses.firstOrNull { it.id == app.compositeLensId }
+    val compositeLook = CompositeRecipes.forLens(composite?.id)?.live
+    val runningJob = app.lensJobs.values.firstOrNull { it.state == LensJobState.RUNNING }
     val realCamera = granted && cameraError == null
     LaunchedEffect(realCamera) { if (realCamera && videoCapture == null) videoCapture = newVideoCapture() }
     LaunchedEffect(manual, camera) { val c = camera; val k = caps; if (c != null && k != null) applyManual(c, k.manual, manual) }
@@ -113,6 +118,7 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
             takePhoto(context, imageCapture, onSaved = { uri ->
                 busy = false
                 val a = app.store.addCapture(AssetType.PHOTO, ArtKind.MOUNTAIN, uri, app.now())
+                if (uri != null && composite != null) LensJobs.start(context, app, a.id, uri, composite)
                 go(Routes.result(a.id))
             }, onError = { busy = false; cameraError = it })
         } else mockCapture(AssetType.PHOTO)
@@ -133,7 +139,8 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
         } else {
             GenerativeArt(ArtKind.MOUNTAIN, Modifier.fillMaxSize())
         }
-        LensLook(lens, Modifier.fillMaxSize())
+        lens.look?.let { LensLook(it, Modifier.fillMaxSize()) }
+        compositeLook?.let { LensLook(it, Modifier.fillMaxSize()) }
         // Preview and look fill the whole screen; controls stay clear of bars and cutouts.
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (overlay != "hide_all") ViewfinderOverlay(Modifier.fillMaxSize(), grid = app.showGrid)
@@ -156,6 +163,19 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
             if (app.showInfo) Text(if (video) "4K · 30 FPS" else "12MP  4:3", style = MaterialTheme.typography.labelLarge, color = Void.Text)
             Spacer(Modifier.width(12.dp))
             Text(lens.name + if (lens.physical) " · FÍSICA" else if (lens.id in setOf("l-35", "l-50")) " · ZOOM DIGITAL" else " · LOOK", style = MaterialTheme.typography.labelSmall, color = Void.TextDim, maxLines = 1)
+        }
+        // Composite lens and background work: always visible while something is active.
+        if (overlay != "hide_all" && overlay != "quick" && (composite != null || runningJob != null)) Row(
+            Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 48.dp, end = 80.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (composite != null) {
+                StatusChip("COMPUESTO · ${composite.name}" + if (video) " · SOLO FOTOS" else " · VISTA PREVIA", if (video) Tone.WARN else Tone.OK)
+                Text("✕", Modifier.clickable { app.compositeLensId = null }.padding(horizontal = 6.dp).semantics { contentDescription = "Quitar lente compuesto" }, color = Void.TextDim)
+            }
+            if (runningJob != null) {
+                StatusChip("PROCESANDO ${runningJob.lensName.uppercase()} ${(runningJob.progress * 100).toInt()}%")
+            }
         }
 
         if (!granted && asked && overlay == "none") {
@@ -246,8 +266,7 @@ private fun RailButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 
 /** Live digital look from the lens profile's declarative [LookParams] (built-in or plugin). */
 @Composable
-private fun LensLook(lens: LensProfile, modifier: Modifier) {
-    val look = lens.look ?: return
+private fun LensLook(look: LookParams, modifier: Modifier) {
     val tint = remember(look.tint) { look.tint?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } }
     Canvas(modifier) {
         tint?.let { drawRect(it) }
@@ -348,11 +367,18 @@ private fun LensLabPanel(app: AppState, composite: Boolean, onTab: (Boolean) -> 
         HorizontalDivider(color = Void.Line)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
             val list = if (composite) MockData.compositeLenses else MockData.simpleLenses + pluginContent.lensProfiles
+            if (composite) Row(
+                Modifier.fillMaxWidth().background(if (app.compositeLensId == null) Void.PanelHi else Color.Transparent).clickable { app.compositeLensId = null }.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = app.compositeLensId == null, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Void.Text, unselectedColor = Void.TextDim))
+                Spacer(Modifier.width(10.dp)); Text("Ninguno", style = MaterialTheme.typography.bodyMedium, color = Void.Text)
+            }
             list.forEach { l ->
                 val sel = if (composite) app.compositeLensId == l.id else app.simpleLensId == l.id
                 Row(
                     Modifier.fillMaxWidth().background(if (sel) Void.PanelHi else Color.Transparent).clickable {
-                        if (composite) { if (l.requiresCloud && !app.cloudConsent) consentAsk = l else app.compositeLensId = l.id } else app.simpleLensId = l.id
+                        if (composite) { app.compositeLensId = l.id; if (l.requiresCloud && !app.cloudConsent) consentAsk = l } else app.simpleLensId = l.id
                     }.padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -370,7 +396,7 @@ private fun LensLabPanel(app: AppState, composite: Boolean, onTab: (Boolean) -> 
                 }
             }
             Text(
-                if (composite) "Lentes compuestas: el resultado final se procesa vía AI HUB (MOCK en prototipo). Nunca se sobrescribe el original."
+                if (composite) "En el visor se ve una aproximación en vivo. Al capturar una FOTO, el lente se procesa en segundo plano (en el equipo, o con IA si es CLOUD y hay proveedor real con consentimiento) y se guarda como versión nueva. El original no se toca."
                 else "*FÍSICA solo si el equipo tiene esa cámara. Si no, se usa recorte digital y se indica en el visor.",
                 Modifier.padding(14.dp), style = MaterialTheme.typography.bodySmall, color = Void.TextMuted,
             )
@@ -382,10 +408,10 @@ private fun LensLabPanel(app: AppState, composite: Boolean, onTab: (Boolean) -> 
     }
     consentAsk?.let { l ->
         VoidConfirm(
-            "Procesamiento en la nube",
-            "${l.name} envía la captura a un proveedor externo de IA configurado en AI HUB. Puede tener coste. ¿Autorizas el envío?",
-            "Autorizar",
-            onConfirm = { app.cloudConsent = true; app.compositeLensId = l.id; consentAsk = null },
+            "¿Usar IA en la nube?",
+            "${l.name} funciona en el equipo. Si autorizas, además envía la foto al proveedor de IA activo en AI HUB para un resultado mejor (puede tener coste). Sin autorización se usa solo el proceso local.",
+            "Autorizar IA",
+            onConfirm = { app.cloudConsent = true; consentAsk = null },
             onDismiss = { consentAsk = null },
         )
     }

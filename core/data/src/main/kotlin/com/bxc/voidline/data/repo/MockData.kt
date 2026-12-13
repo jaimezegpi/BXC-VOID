@@ -4,7 +4,7 @@ import com.bxc.voidline.data.model.*
 
 /** Sample data for the prototype. Everything here is MOCK. */
 object MockData {
-    const val APP_VERSION = "0.1.3"
+    const val APP_VERSION = "0.1.4"
 
     val projects = listOf(
         Project("p-nat", "Naturaleza", "Paisajes y luz natural", "Monocromo alto contraste", "Documental", "Salidas al amanecer", ArtKind.MOUNTAIN, "d-land"),
@@ -62,13 +62,13 @@ object MockData {
     )
 
     val compositeLenses = listOf(
-        LensProfile("c-port", "Cinematic Portrait", LensClass.COMPOSITE, LensCapability.LIVE_PREVIEW, "Retrato cinematográfico con bokeh avanzado por IA.", requiresCloud = true),
-        LensProfile("c-ana", "Virtual Anamorphic", LensClass.COMPOSITE, LensCapability.LIVE_PREVIEW, "Anamórfico con profundidad estimada."),
-        LensProfile("c-dream", "Dream Optics", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Óptica onírica generada.", requiresCloud = true),
-        LensProfile("c-bokeh", "AI Bokeh", LensClass.COMPOSITE, LensCapability.LIVE_PREVIEW, "Desenfoque por mapa de profundidad."),
-        LensProfile("c-relight", "Cinematic Relight", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Reiluminación por IA.", requiresCloud = true),
-        LensProfile("c-atmo", "Atmosphere", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Niebla, haze y profundidad atmosférica."),
-        LensProfile("c-custom", "Custom Lens", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Receta propia: combina perfiles y parámetros."),
+        LensProfile("c-port", "Cinematic Portrait", LensClass.COMPOSITE, LensCapability.LIVE_PREVIEW, "Retrato con fondo desenfocado y luz suave. Local en el equipo; con IA si hay proveedor y consentimiento.", requiresCloud = true),
+        LensProfile("c-ana", "Virtual Anamorphic", LensClass.COMPOSITE, LensCapability.LIVE_PREVIEW, "Formato 2.39:1, flares horizontales y desenfoque leve. Local en el equipo."),
+        LensProfile("c-dream", "Dream Optics", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Brillo en altas luces, halation y bruma suave. Local; con IA si está disponible.", requiresCloud = true),
+        LensProfile("c-bokeh", "AI Bokeh", LensClass.COMPOSITE, LensCapability.LIVE_PREVIEW, "Desenfoque fuera de un área central de foco. Local en el equipo (sin mapa de profundidad real)."),
+        LensProfile("c-relight", "Cinematic Relight", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Luz cálida y contraste de cine. Local; reiluminación real con IA si está disponible.", requiresCloud = true),
+        LensProfile("c-atmo", "Atmosphere", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Bruma atmosférica desde abajo, contraste suave. Local en el equipo."),
+        LensProfile("c-custom", "Custom Lens", LensClass.COMPOSITE, LensCapability.POST_PROCESS, "Receta base: desenfoque, grano y halation. Local en el equipo."),
     )
 
     val cinemaProfiles = listOf(
