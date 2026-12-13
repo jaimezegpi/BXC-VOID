@@ -3,6 +3,8 @@ package com.bxc.voidline.feature.capture
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.*
@@ -33,7 +35,7 @@ fun CaptureResultScreen(app: AppState, id: String, go: (String) -> Unit, back: (
                 if (asset.isMock) MockBadge(Modifier.align(Alignment.TopStart).padding(8.dp), if (asset.type == AssetType.VIDEO) "VIDEO SIMULADO" else "CAPTURA SIMULADA")
             }
             VerticalDivider(color = Void.Line)
-            Column(Modifier.width(320.dp).fillMaxHeight().padding(20.dp)) {
+            Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.CheckCircle, null, tint = Void.Ok, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -46,7 +48,7 @@ fun CaptureResultScreen(app: AppState, id: String, go: (String) -> Unit, back: (
                 KeyValue("Proyecto", projects.firstOrNull { it.id == asset.projectId }?.name ?: "Espacio Libre")
                 KeyValue("Fecha", asset.createdAt)
                 KeyValue("Versiones", "${asset.versions.size} (original intacto)")
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (asset.uri != null) VoidButton(if (asset.type == AssetType.VIDEO) "Reproducir" else "Abrir", { asset.uri?.let { u -> com.bxc.voidline.feature.MediaIO.open(context, u, asset.type == AssetType.VIDEO) } }, Modifier.weight(1f))
                     else VoidButton("Ver", { go(Routes.asset(asset.id)) }, Modifier.weight(1f))

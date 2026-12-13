@@ -139,7 +139,7 @@ fun CameraScreen(app: AppState, initialOverlay: String, go: (String) -> Unit, ba
         if (overlay != "hide_all") ViewfinderOverlay(Modifier.fillMaxSize(), grid = app.showGrid)
 
         // Top bar
-        if (overlay != "hide_all") Row(
+        if (overlay != "hide_all" && overlay != "quick") Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 80.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

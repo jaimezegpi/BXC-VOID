@@ -1,6 +1,8 @@
 package com.bxc.voidline.feature.director
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +35,7 @@ fun DirectorScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
                     GenerativeArt(when (sel.sceneType) { "Arquitectura" -> ArtKind.CITY; "Retrato" -> ArtKind.PORTRAIT; "Urbano nocturno" -> ArtKind.NIGHT; else -> ArtKind.MOUNTAIN }, Modifier.fillMaxSize())
                     ViewfinderOverlay(Modifier.fillMaxSize(), grid = true)
                 }
-                Column(Modifier.width(320.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(sel.name, style = MaterialTheme.typography.headlineSmall, color = Void.Text)
                     Spacer(Modifier.height(8.dp))
                     KeyValue("Escena", sel.sceneType)
@@ -46,7 +48,7 @@ fun DirectorScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
                     KeyValue("Movimiento", sel.movement)
                     Spacer(Modifier.height(8.dp))
                     Text("Inspirado en características generales de género. No imita a ningún autor.", style = MaterialTheme.typography.bodySmall, color = Void.TextMuted)
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.height(12.dp))
                     VoidButton("Aplicar a la cámara", { confirm = true }, Modifier.fillMaxWidth(), primary = true)
                 }
             }

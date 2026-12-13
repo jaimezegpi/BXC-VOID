@@ -135,7 +135,7 @@ fun PluginDetailScreen(app: AppState, id: String, go: (String) -> Unit, back: ()
                 m.permissions.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = Void.Text) }
             }
             VerticalDivider(color = Void.Line)
-            Column(Modifier.width(300.dp).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel("Validación")
                 when (pre) {
                     ManifestCheck.Valid -> StatusChip("Manifiesto válido", Tone.OK)
@@ -199,7 +199,7 @@ fun RepoDetailScreen(app: AppState, id: String, go: (String) -> Unit, back: () -
                 Text("Flujo: repositorio → manifiesto → compatibilidad, hash, permisos → instalar. Nunca se ejecuta código arbitrario.", style = MaterialTheme.typography.bodySmall, color = Void.TextMuted)
             }
             VerticalDivider(color = Void.Line)
-            Column(Modifier.weight(1f).padding(12.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp)) {
                 SectionLabel("Catálogo")
                 if (plugins.isEmpty()) StateView(if (lastSync == "Nunca" || lastSync == "Error") UiState.OFFLINE else UiState.EMPTY, if (lastSync == "Nunca" || lastSync == "Error") "Aún no se sincroniza o falló. Revisa la URL: debe contener ${repo.catalogPath}." else "Sin plugins.")
                 plugins.forEach { m ->

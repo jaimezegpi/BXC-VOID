@@ -1,6 +1,8 @@
 package com.bxc.voidline.feature.library
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -102,7 +104,7 @@ fun AssetDetailScreen(app: AppState, id: String, go: (String) -> Unit, back: () 
                 }
             }
             VerticalDivider(color = Void.Line)
-            Column(Modifier.width(340.dp).fillMaxHeight().padding(16.dp)) {
+            Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 SectionLabel("Historial de versiones")
                 asset.versions.forEachIndexed { i, ver ->
                     SideItem(ver.label + (ver.profile?.let { " · $it" } ?: ""), if (ver.origin == AssetOrigin.AI_DERIVED) Icons.Outlined.AutoAwesome else Icons.Outlined.Image, i == versionIdx) { versionIdx = i }
@@ -115,7 +117,7 @@ fun AssetDetailScreen(app: AppState, id: String, go: (String) -> Unit, back: () 
                 v.provider?.let { KeyValue("Proveedor", "$it · ${v.model}") }
                 v.params.forEach { (k, x) -> KeyValue(k, x) }
                 KeyValue("Fecha", v.createdAt)
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     VoidButton(if (asset.favorite) "★" else "☆", { app.store.toggleFavorite(asset.id) })
                     VoidButton("Mover", { moving = true }, Modifier.weight(1f))
