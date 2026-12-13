@@ -46,6 +46,7 @@ class AppState(
     var compositeLensId by mutableStateOf<String?>(null)
     /** Composite lens renders by asset id; they keep running across screens. */
     val lensJobs = mutableStateMapOf<String, com.bxc.voidline.feature.camera.LensJob>()
+    var frameJob by mutableStateOf<com.bxc.voidline.feature.cinema.FrameJobStatus?>(null)
     val jobScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
     var cloudConsent by mutableStateOf(false)
     /** User's own AI prompts. */

@@ -57,12 +57,18 @@ fun CinemaScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
     var previewUri by remember { mutableStateOf<String?>(null) }
     var resultUri by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var frameMode by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val info = AiProviders.domo
     val adapter = remember { AiProviders.adapterFor(info) }
     val cfg = app.providerConfigs.getValue(info.id)
     val durationS = remember(source?.uri) { source?.uri?.let { MediaIO.videoDurationMs(context, it) }?.let { (it / 1000).toInt().coerceAtLeast(1) } }
     val real = source != null && !source.isMock && source.uri != null
+    val durationMs = remember(source?.uri) { source?.uri?.let { MediaIO.videoDurationMs(context, it) } }
+    LaunchedEffect(app.frameJob?.resultUri) {
+        val fj = app.frameJob
+        if (fj?.resultUri != null && fj.spec.assetId == sourceId) { resultUri = fj.resultUri; state = CinemaJobState.DONE; compareAfter = true }
+    }
     val prompt = "${profile.name}: ${profile.description} Intensidad ${AiPrompts.strength(strength)}." + if (extra.isNotBlank()) " ${extra.trim()}" else ""
 
     fun simulate(target: CinemaJobState, then: CinemaJobState) {
@@ -120,7 +126,7 @@ fun CinemaScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
     val needsConsent = real && !app.cloudConsent
 
     ConsoleScreen("Cinema Engine", "Video a video", "15", onBack = back, actions = {
-        StatusChip("CLOUD · ${info.name}"); Spacer(Modifier.width(6.dp))
+        StatusChip(if (frameMode) "FRAME A FRAME" else "CLOUD · ${info.name}"); Spacer(Modifier.width(6.dp))
         if (real) StatusChip("REAL", Tone.OK) else MockBadge(text = "SIMULADO")
         Spacer(Modifier.width(6.dp)); StatusChip(state.name.replace('_', ' '), when (state) { CinemaJobState.DONE -> Tone.OK; CinemaJobState.FAILED -> Tone.ERROR; else -> Tone.NEUTRAL })
     }) {
@@ -167,6 +173,7 @@ fun CinemaScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
             }
             VerticalDivider(color = Void.Line)
             Column(Modifier.width(330.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SegmentedTabs(listOf("DomoAI · hasta 10 s", "Frame a frame"), if (frameMode) 1 else 0, { frameMode = it == 1 })
                 SectionLabel("1 · Video fuente")
                 if (videos.isEmpty()) VoidButton("Grabar video", { go(Routes.camera()) }, Modifier.fillMaxWidth())
                 videos.forEach { v ->
@@ -174,6 +181,7 @@ fun CinemaScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
                         sourceId = v.id; state = CinemaJobState.VIDEO_SELECTED; previewUri = null; resultUri = null
                     }
                 }
+                if (frameMode) FramePanel(app, source, durationMs, go) else {
                 SectionLabel("2 · Perfil · ${profile.category.label}")
                 Text(profile.description, style = MaterialTheme.typography.bodySmall, color = Void.Text)
                 SectionLabel("3 · Motor DomoAI")
@@ -208,6 +216,7 @@ fun CinemaScreen(app: AppState, go: (String) -> Unit, back: () -> Unit) {
                     else -> {}
                 }
                 if (needsConsent) LabeledSwitch("Autorizo subir este video a DomoAI", app.cloudConsent, { app.cloudConsent = it }, "Puede tener coste en créditos.")
+                }
             }
         }
     }
